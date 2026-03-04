@@ -390,6 +390,40 @@ def force_status():
             'message': result.get('ErrorMessage', '查询失败')
         }), 500
 
+@app.route('/api/voice/upload', methods=['POST'])
+def upload_audio():
+    """接收前端上传的录音文件"""
+    if 'audio' not in request.files:
+        return jsonify({'success': False, 'message': 'No audio file provided'}), 400
+    
+    file = request.files['audio']
+    if file.filename == '':
+        return jsonify({'success': False, 'message': 'Empty filename'}), 400
+        
+    try:
+        # 确保基础目录存在
+        upload_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+        os.makedirs(upload_dir, exist_ok=True)
+        
+        # 生成唯一文件名
+        filename = f"voice_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}.webm"
+        filepath = os.path.join(upload_dir, filename)
+        
+        file.save(filepath)
+        print(f"[Voice] 🎤 收到语音文件: {filename}, 大小: {os.path.getsize(filepath)} bytes")
+        
+        # 这里预留未来调用大模型 API 的逻辑
+        # ...
+        
+        return jsonify({
+            'success': True, 
+            'message': '音频接收成功',
+            'data': {'filename': filename}
+        })
+    except Exception as e:
+        print(f"[Voice] ❌ 保存音频失败: {e}")
+        return jsonify({'success': False, 'message': str(e)}), 500
+
 # ============= WebSocket 事件 =============
 
 @socketio.on('connect')

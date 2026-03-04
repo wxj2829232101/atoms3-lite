@@ -233,6 +233,36 @@
             color: #c53030;
         }
 
+        .voice-control {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .voice-btn {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(72, 187, 120, 0.4);
+            transition: all 0.2s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        .voice-btn:active,
+        .voice-btn.recording {
+            transform: scale(0.95);
+            background: linear-gradient(135deg, #e53e3e, #c53030);
+            box-shadow: 0 5px 15px rgba(229, 62, 62, 0.4);
+        }
+
         @media (max-width: 600px) {
             .container {
                 padding: 24px;
@@ -283,6 +313,10 @@
             <button class="color-btn btn-white" onclick="setColor(7, '白灯')">⚪ 白灯</button>
             <button class="color-btn btn-orange" onclick="setColor(8, '橙灯')">🟠 橙灯</button>
             <button class="color-btn btn-pink" onclick="setColor(9, '粉灯')">🩷 粉灯</button>
+        </div>
+
+        <div class="voice-control">
+            <button id="voiceBtn" class="voice-btn">🎤 按住说话</button>
         </div>
 
         <div class="log-container">
@@ -440,12 +474,103 @@
             });
         }
 
+        // === 语音录制相关逻辑 ===
+        let mediaRecorder;
+        let audioChunks = [];
+
+        async function initAudio() {
+            try {
+                // 仅请求音频权限
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    audioChunks = [];
+                    await uploadAudio(audioBlob);
+                };
+            } catch (err) {
+                console.error('无法获取麦克风权限:', err);
+                addLog('❌ 无法获取麦克风权限，请点击允许或改用 HTTPS 访问', 'error');
+            }
+        }
+
+        async function uploadAudio(blob) {
+            addLog('正在发送语音到云端...', 'info');
+            const formData = new FormData();
+            formData.append('audio', blob, 'voice.webm');
+
+            try {
+                const response = await fetch(`${API_BASE}/api/voice/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                if (result.success) {
+                    addLog(`✅ 语音发送成功 (${result.data.filename})`, 'success');
+                } else {
+                    throw new Error(result.message || '上传失败');
+                }
+            } catch (err) {
+                addLog(`❌ 语音发送失败: ${err.message}`, 'error');
+            }
+        }
+
+        function setupVoiceButton() {
+            const btn = document.getElementById('voiceBtn');
+
+            const startRecording = (e) => {
+                e.preventDefault(); // 防止移动端选中文本或触发右键
+                if (!mediaRecorder) {
+                    addLog('❌ 麦克风未初始化，无法录音', 'error');
+                    // 尝试再次请求权限
+                    initAudio();
+                    return;
+                }
+                if (mediaRecorder.state === 'inactive') {
+                    audioChunks = [];
+                    mediaRecorder.start();
+                    btn.classList.add('recording');
+                    btn.textContent = '🎙️ 松开发送...';
+                    addLog('正在录音...');
+                }
+            };
+
+            const stopRecording = (e) => {
+                e.preventDefault();
+                if (mediaRecorder && mediaRecorder.state === 'recording') {
+                    mediaRecorder.stop();
+                    btn.classList.remove('recording');
+                    btn.textContent = '🎤 按住说话';
+                }
+            };
+
+            // 针对移动端触摸和桌面端鼠标绑定事件
+            btn.addEventListener('mousedown', startRecording);
+            btn.addEventListener('touchstart', startRecording, { passive: false });
+
+            btn.addEventListener('mouseup', stopRecording);
+            btn.addEventListener('touchend', stopRecording, { passive: false });
+            btn.addEventListener('mouseleave', stopRecording); // 滑出按钮范围时也停止
+        }
+
         // 页面加载完成
         window.addEventListener('load', () => {
             // 首先强刷 HTTP
             forceSyncStatus().then(() => {
                 // 然后建立 Websocket 长连接监听变化
                 initWebSocket();
+            });
+
+            // 初始化录音并绑定按钮
+            initAudio().then(() => {
+                setupVoiceButton();
             });
         });
     </script>
