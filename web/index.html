@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AtomS3 IoT 控制中心</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .device-status {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 16px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .status-label {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .status-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .online-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #cbd5e0;
+            /* 默认灰色，加载中 */
+            display: inline-block;
+            margin-right: 5px;
+            animation: none;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .color-btn {
+            aspect-ratio: 1;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .color-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .color-btn:active {
+            transform: translateY(-2px);
+        }
+
+        .color-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .color-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .color-btn:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-off {
+            background: linear-gradient(135deg, #4a5568, #2d3748);
+        }
+
+        .btn-red {
+            background: linear-gradient(135deg, #fc8181, #f56565);
+        }
+
+        .btn-green {
+            background: linear-gradient(135deg, #68d391, #48bb78);
+        }
+
+        .btn-blue {
+            background: linear-gradient(135deg, #63b3ed, #4299e1);
+        }
+
+        .btn-yellow {
+            background: linear-gradient(135deg, #fbd38d, #f6ad55);
+        }
+
+        .btn-purple {
+            background: linear-gradient(135deg, #b794f4, #9f7aea);
+        }
+
+        .btn-cyan {
+            background: linear-gradient(135deg, #76e4f7, #4fd1c5);
+        }
+
+        .btn-white {
+            background: linear-gradient(135deg, #f7fafc, #e2e8f0);
+            color: #2d3748;
+        }
+
+        .btn-orange {
+            background: linear-gradient(135deg, #fbb6ce, #ed8936);
+        }
+
+        .btn-pink {
+            background: linear-gradient(135deg, #fbb6ce, #ed64a6);
+        }
+
+        .log-container {
+            background: #f7fafc;
+            border-radius: 12px;
+            padding: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .log-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+
+        .log-entry {
+            font-size: 13px;
+            color: #4a5568;
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            color: #a0aec0;
+            font-size: 11px;
+            margin-right: 10px;
+        }
+
+        .success {
+            color: #48bb78;
+        }
+
+        .error {
+            color: #c53030;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 24px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .color-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎨 AtomS3 灯光控制</h1>
+        <p class="subtitle">M5Stack AtomS3 Lite RGB LED 控制面板</p>
+
+        <div class="device-status">
+            <div class="status-item">
+                <div class="status-label">设备状态</div>
+                <div class="status-value">
+                    <span class="online-indicator"></span>
+                    <span id="deviceStatus">加载中...</span>
+                </div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">当前颜色</div>
+                <div class="status-value" id="currentColor">获取中...</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">设备名称</div>
+                <div class="status-value">atoms3-lite-001</div>
+            </div>
+        </div>
+
+        <div class="color-grid">
+            <button class="color-btn btn-off" onclick="setColor(0, '关灯')">⚫ 关灯</button>
+            <button class="color-btn btn-red" onclick="setColor(1, '红灯')">🔴 红灯</button>
+            <button class="color-btn btn-green" onclick="setColor(2, '绿灯')">🟢 绿灯</button>
+            <button class="color-btn btn-blue" onclick="setColor(3, '蓝灯')">🔵 蓝灯</button>
+            <button class="color-btn btn-yellow" onclick="setColor(4, '黄灯')">🟡 黄灯</button>
+            <button class="color-btn btn-purple" onclick="setColor(5, '紫灯')">🟣 紫灯</button>
+            <button class="color-btn btn-cyan" onclick="setColor(6, '青灯')">🩵 青灯</button>
+            <button class="color-btn btn-white" onclick="setColor(7, '白灯')">⚪ 白灯</button>
+            <button class="color-btn btn-orange" onclick="setColor(8, '橙灯')">🟠 橙灯</button>
+            <button class="color-btn btn-pink" onclick="setColor(9, '粉灯')">🩷 粉灯</button>
+        </div>
+
+        <div class="log-container">
+            <div class="log-title">📋 操作日志</div>
+            <div id="logEntries">
+                <div class="log-entry">
+                    <span class="log-time">等待操作...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <script>
+        const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:5000' : '/api';
+
+        // 颜色映射代码不变，但我们存一份全局状态
+        let currentStatus = { online: false, color: 0 };
+        const colorNames = {
+            0: '关灯', 1: '红灯', 2: '绿灯', 3: '蓝灯', 4: '黄灯',
+            5: '紫灯', 6: '青灯', 7: '白灯', 8: '橙灯', 9: '粉灯'
+        };
+
+        // 添加日志
+        function addLog(message, type = 'info') {
+            const logEntries = document.getElementById('logEntries');
+            const time = new Date().toLocaleTimeString('zh-CN');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+
+            let className = '';
+            if (type === 'success') className = 'success';
+            if (type === 'error') className = 'error';
+
+            entry.innerHTML = `<span class="log-time">${time}</span><span class="${className}">${message}</span>`;
+            logEntries.insertBefore(entry, logEntries.firstChild);
+
+            // 只保留最近10条日志
+            while (logEntries.children.length > 10) {
+                logEntries.removeChild(logEntries.lastChild);
+            }
+        }
+
+        // 禁用/启用所有按钮
+        function setButtonsDisabled(disabled) {
+            document.querySelectorAll('.color-btn').forEach(btn => {
+                btn.disabled = disabled;
+            });
+        }
+
+        function updateUI(online, colorCode) {
+            const statusEl = document.getElementById('deviceStatus');
+            const indicatorEl = document.querySelector('.online-indicator');
+            const colorEl = document.getElementById('currentColor');
+
+            if (online) {
+                statusEl.textContent = '在线';
+                indicatorEl.style.background = '#48bb78';
+                indicatorEl.style.animation = 'pulse 2s infinite';
+                setButtonsDisabled(false);
+            } else {
+                statusEl.textContent = '离线';
+                indicatorEl.style.background = '#a0aec0';
+                indicatorEl.style.animation = 'none';
+                setButtonsDisabled(true); // 离线时禁止点击
+            }
+
+            if (colorCode !== null && colorCode !== undefined) {
+                colorEl.textContent = colorNames[colorCode] || '未知';
+            } else {
+                colorEl.textContent = online ? '未知' : '未知 (离线)';
+            }
+        }
+
+        // 设置设备属性
+        async function setColor(value, colorName) {
+            if (!currentStatus.online) {
+                addLog('设备已离线，无法操作', 'error');
+                return;
+            }
+
+            setButtonsDisabled(true);
+            addLog(`正在请求设置为 ${colorName}...`);
+
+            try {
+                const response = await fetch(`${API_BASE}/setColor?value=${value}`);
+                const result = await response.json();
+
+                if (result.success) {
+                    // 不直接在这里显示成功，而是等待 WebSocket 的状态回传
+                    addLog(`命令已发送: ${colorName}`);
+                } else {
+                    throw new Error(result.message || '设置失败');
+                }
+            } catch (error) {
+                addLog(`❌ 设置失败: ${error.message}`, 'error');
+                console.error('错误详情:', error);
+                setButtonsDisabled(false);
+            }
+        }
+
+        async function forceSyncStatus() {
+            addLog('正在向阿里云同步最新状态...', 'info');
+            try {
+                const response = await fetch(`${API_BASE}/force_status`);
+                const result = await response.json();
+                if (result.success) {
+                    currentStatus.online = result.data.online;
+                    currentStatus.color = result.data.current_color;
+                    updateUI(currentStatus.online, currentStatus.color);
+                    addLog('✅ 状态同步完成', 'success');
+                } else {
+                    throw new Error(result.message);
+                }
+            } catch (error) {
+                addLog(`状态同步失败: ${error.message}`, 'error');
+            }
+        }
+
+        // WebSocket 连接与监听
+        function initWebSocket() {
+            const socketUrl = window.location.origin.includes('localhost') ? 'http://localhost:5000' : window.location.origin;
+            const socketPath = window.location.origin.includes('localhost') ? '' : '/socket.io';
+
+            addLog(`正在建立实时连接...`);
+            const socket = io(socketUrl, { path: socketPath });
+
+            socket.on('connect', () => {
+                addLog('✅ 实时通道已连接', 'success');
+            });
+
+            socket.on('disconnect', () => {
+                addLog('❌ 实时通道断开', 'error');
+            });
+
+            socket.on('device_status', (data) => {
+                currentStatus.online = data.online;
+                if (data.color !== undefined && data.color !== null) {
+                    currentStatus.color = data.color;
+                }
+                updateUI(currentStatus.online, currentStatus.color);
+                addLog(`收到设备最新状态: ${currentStatus.online ? '在线' : '离线'}`, 'info');
+            });
+
+            socket.on('device_online', () => {
+                currentStatus.online = true;
+                updateUI(true, currentStatus.color);
+                addLog('🔔 设备已上线', 'success');
+            });
+
+            socket.on('device_offline', () => {
+                currentStatus.online = false;
+                updateUI(false, currentStatus.color);
+                addLog('🔔 设备已离线', 'error');
+            });
+        }
+
+        // 页面加载完成
+        window.addEventListener('load', () => {
+            // 首先强刷 HTTP
+            forceSyncStatus().then(() => {
+                // 然后建立 Websocket 长连接监听变化
+                initWebSocket();
+            });
+        });
+    </script>
+</body>
+
+</html>

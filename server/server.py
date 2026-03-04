@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+AtomS3 IoT 控制服务器 - AMQP 服务端订阅版本
+使用阿里云 AMQP 服务端订阅，不影响设备 MQTT 连接
+"""
+
+from flask import Flask, request, jsonify, send_file
+from flask_cors import CORS
+from flask_socketio import SocketIO, emit
+import hmac
+import hashlib
+import base64
+import requests
+import json
+import uuid
+import time
+from datetime import datetime
+from urllib.parse import quote
+import os
+import threading
+
+# AMQP 客户端 (STOMP 协议)
+try:
+    import stomp
+    import ssl
+except ImportError:
+    print("警告: stomp.py 未安装，AMQP 功能不可用")
+    print("请运行: pip3 install stomp.py")
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'iot-secret-key-2026'
+CORS(app)
+socketio = SocketIO(app, cors_allowed_origins="*")
+
+# 阿里云配置
+CONFIG = {
+    'access_key_id': 'LTAI5t5wJBnER8yr3woXDpPP',
+    'access_key_secret': 'BbFO0XSehfHw6VXIY4jScLrifEgWVK',
+    'region_id': 'cn-shanghai',
+    'product_key': 'idti6KEQn8J',
+    'device_name': 'atoms3-lite-001',
+    'device_secret': '282232436308bdbe56346db82585d18b',
+    # AMQP 服务端订阅配置
+    'uid': '1598852555443375',
+    'iot_instance_id': 'iot-06z00fqquq2d0a7',
+    'consumer_group': 'DEFAULT_GROUP'
+}
+
+# 全局变量
+amqp_client = None
+device_status = {
+    'online': False,
+    'current_color': None,
+    'last_update': None
+}
+
+# ============= AMQP 相关类和函数 =============
+
+class MyListener(stomp.ConnectionListener):
+    """AMQP(STOMP) 客户端处理器"""
+    def __init__(self, conn):
+        self.conn = conn
+
+    def on_error(self, frame):
+        print(f"[AMQP] ❌ 错误: {frame.body}")
+
+    def on_message(self, frame):
+        """接收到消息"""
+        try:
+            body = frame.body
+            data = json.loads(body)
+            print(f"[AMQP] 收到消息: {json.dumps(data, ensure_ascii=False, indent=2)}")
+            
+            # 处理不同类型的消息
+            message_type = data.get('messageType', '')
+            print(f"[AMQP] 消息类型: {message_type}")
+            
+            # 设备上下线消息
+            if message_type == 'deviceStatus':
+                status = data.get('status', 'offline')
+                device_status['online'] = (status == 'online')
+                device_status['last_update'] = datetime.now().isoformat()
+                
+                if status == 'online':
+                    socketio.emit('device_online', {'status': 'online'})
+                    socketio.emit('device_status', {'online': True, 'color': device_status['current_color']})
+                    print(f"[WebSocket] 设备上线")
+                else:
+                    socketio.emit('device_offline', {'status': 'offline'})
+                    socketio.emit('device_status', {'online': False, 'color': device_status['current_color']})
+                    print(f"[WebSocket] 设备离线")
+            
+            # 设备属性上报
+            elif 'items' in data or 'params' in data:
+                properties = data.get('items', data.get('params', {}))
+                if isinstance(properties, dict) and 'LightSwitch' in properties:
+                    color_value = properties['LightSwitch'].get('value') if isinstance(properties['LightSwitch'], dict) else properties['LightSwitch']
+                    device_status['current_color'] = color_value
+                    device_status['last_update'] = datetime.now().isoformat()
+                    device_status['online'] = True
+                    
+                    socketio.emit('device_status', {
+                        'online': True,
+                        'color': color_value,
+                        'timestamp': device_status['last_update']
+                    })
+                    print(f"[WebSocket] 已推送颜色更新: {color_value}")
+            
+        except Exception as e:
+            print(f"[AMQP] 消息处理错误: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def on_heartbeat_timeout(self):
+        print('[AMQP] 心跳超时')
+
+    def on_connected(self, headers):
+        print("[AMQP] ✅ 连接成功！")
+        # 阿里云要求订阅 topic 以接收消息
+        self.conn.subscribe(destination='/topic/#', id=1, ack='auto')
+        print("[AMQP] 已订阅消费组，等待消息...")
+        
+        # 标记设备在线（初始状态已由主动查询处理，这里发送当前状态）
+        socketio.emit('device_status', {
+            'online': device_status['online'],
+            'color': device_status['current_color']
+        })
+
+    def on_disconnected(self):
+        print('[AMQP] 连接断开')
+        device_status['online'] = False
+        socketio.emit('device_offline', {'status': 'offline'})
+
+
+
+def query_device_status_from_api():
+    """启动时主动查询设备当前状态"""
+    try:
+        print("[API] 启动时查询设备当前状态...")
+        result = call_aliyun_api('QueryDeviceDetail', {
+            'ProductKey': CONFIG['product_key'],
+            'DeviceName': CONFIG['device_name']
+        })
+        if result.get('Success') and 'Data' in result:
+            data = result['Data']
+            status = data.get('Status', 'OFFLINE')
+            is_online = (status == 'ONLINE')
+            device_status['online'] = is_online
+            device_status['last_update'] = datetime.now().isoformat()
+            print(f"[API] 设备状态: {status} -> online={is_online}")
+            # 通知所有已连接的 WebSocket 客户端
+            socketio.emit('device_status', {
+                'online': is_online,
+                'color': device_status['current_color'],
+                'timestamp': device_status['last_update']
+            })
+        else:
+            print(f"[API] 查询失败: {result}")
+    except Exception as e:
+        print(f"[API] 查询设备状态失败: {e}")
+
+def calculate_amqp_password(access_key_id, access_key_secret):
+    """计算 AMQP 密码（签名）"""
+    timestamp = str(int(time.time() * 1000))
+    
+    # 签名内容
+    sign_content = f"authId={access_key_id}&timestamp={timestamp}"
+    
+    # 计算签名
+    signature = hmac.new(
+        access_key_secret.encode('utf-8'),
+        sign_content.encode('utf-8'),
+        hashlib.sha1
+    ).digest()
+    
+    # Base64 编码
+    sign_base64 = base64.b64encode(signature).decode('utf-8')
+    
+    return sign_base64, timestamp
+
+def init_amqp():
+    """初始化 AMQP 客户端"""
+    global amqp_client
+    
+    try:
+        # AMQP 接入点
+        if CONFIG.get('iot_instance_id'):
+            host = f"{CONFIG['iot_instance_id']}.amqp.iothub.aliyuncs.com"
+        else:
+            host = f"{CONFIG['uid']}.iot-amqp.{CONFIG['region_id']}.aliyuncs.com"
+        
+        port = 61614
+        
+        # 计算签名和时间戳
+        password, timestamp = calculate_amqp_password(CONFIG['access_key_id'], CONFIG['access_key_secret'])
+        
+        # Client ID 生成
+        client_id = str(uuid.uuid4()).replace('-', '')[:32]
+        
+        # 拼接 username
+        username = (
+            client_id +
+            "|authMode=aksign" +
+            ",signMethod=hmacsha1" +
+            ",timestamp=" + timestamp +
+            ",authId=" + CONFIG['access_key_id'] +
+            ",iotInstanceId=" + CONFIG.get('iot_instance_id', '') +
+            ",consumerGroupId=" + CONFIG['consumer_group'] +
+            "|"
+        )
+        
+        print(f"[AMQP] 配置信息:")
+        print(f"  - 接入点: {host}:{port}")
+        print(f"  - 消费组: {CONFIG['consumer_group']}")
+        
+        # 创建 AMQP 客户端
+        amqp_client = stomp.Connection([(host, port)], heartbeats=(0, 300))
+        amqp_client.set_ssl(for_hosts=[(host, port)], ssl_version=ssl.PROTOCOL_TLS)
+        amqp_client.set_listener('', MyListener(amqp_client))
+        
+        # 在后台线程启动连接，防止阻塞主线程
+        def connect_and_maintain():
+            while True:
+                try:
+                    if not amqp_client.is_connected():
+                        print("[AMQP] 正在连接...")
+                        amqp_client.connect(username, password, wait=True)
+                except Exception as e:
+                    print(f"[AMQP] 连接异常: {e}")
+                time.sleep(10) # 自动重连间隔
+        
+        amqp_thread = threading.Thread(target=connect_and_maintain, daemon=True)
+        amqp_thread.start()
+        
+        return True
+        
+    except Exception as e:
+        print(f"[AMQP] 初始化失败: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+# ============= 阿里云 API 相关函数 =============
+
+def get_timestamp():
+    """获取 ISO 8601 格式的时间戳"""
+    return datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+
+def percent_encode(string):
+    """URL 编码"""
+    return quote(str(string), safe='')
+
+def sign_request(params, secret):
+    """计算请求签名"""
+    sorted_params = sorted(params.items())
+    canonicalized_query_string = '&'.join([f'{percent_encode(k)}={percent_encode(v)}' for k, v in sorted_params])
+    string_to_sign = f'GET&%2F&{percent_encode(canonicalized_query_string)}'
+    h = hmac.new((secret + '&').encode('utf-8'), string_to_sign.encode('utf-8'), hashlib.sha1)
+    signature = base64.b64encode(h.digest()).decode('utf-8')
+    return signature
+
+def call_aliyun_api(action, params):
+    """调用阿里云 API"""
+    common_params = {
+        'Format': 'JSON',
+        'Version': '2018-01-20',
+        'AccessKeyId': CONFIG['access_key_id'],
+        'SignatureMethod': 'HMAC-SHA1',
+        'Timestamp': get_timestamp(),
+        'SignatureVersion': '1.0',
+        'SignatureNonce': str(uuid.uuid4()),
+        'Action': action,
+        'RegionId': CONFIG['region_id']
+    }
+    
+    # 如果配置了企业实例 ID，则添加到公共参数
+    if CONFIG.get('iot_instance_id'):
+        common_params['IotInstanceId'] = CONFIG['iot_instance_id']
+    
+    all_params = {**common_params, **params}
+    signature = sign_request(all_params, CONFIG['access_key_secret'])
+    all_params['Signature'] = signature
+    
+    url = f'https://iot.{CONFIG["region_id"]}.aliyuncs.com/'
+    
+    try:
+        response = requests.get(url, params=all_params, timeout=10)
+        return response.json()
+    except Exception as e:
+        return {'success': False, 'message': str(e)}
+
+# ============= HTTP API 路由 =============
+
+@app.route('/')
+def index():
+    """首页 - 返回 API 说明"""
+    return jsonify({
+        'service': 'AtomS3 IoT Control Server (AMQP)',
+        'version': '3.0.0',
+        'features': ['AMQP Server-side Subscription', 'WebSocket', 'Real-time Status'],
+        'endpoints': {
+            '/setColor': 'GET - 设置设备颜色 (参数: value=0-9)',
+            '/getStatus': 'GET - 获取设备状态',
+            '/': 'GET - 访问控制面板'
+        }
+    })
+
+@app.route('/setColor')
+def set_color():
+    """设置设备颜色"""
+    value = request.args.get('value')
+    
+    if value is None:
+        return jsonify({'success': False, 'message': '缺少 value 参数'}), 400
+    
+    try:
+        value = int(value)
+        if value < 0 or value > 9:
+            return jsonify({'success': False, 'message': 'value 必须在 0-9 之间'}), 400
+    except ValueError:
+        return jsonify({'success': False, 'message': 'value 必须是数字'}), 400
+    
+    # 调用阿里云 API
+    result = call_aliyun_api('SetDeviceProperty', {
+        'ProductKey': CONFIG['product_key'],
+        'DeviceName': CONFIG['device_name'],
+        'Items': json.dumps({'LightSwitch': value})
+    })
+    
+    if result.get('Success'):
+        return jsonify({
+            'success': True,
+            'message': f'设置颜色为 {value} 成功',
+            'data': result.get('Data')
+        })
+    else:
+        return jsonify({
+            'success': False,
+            'message': result.get('ErrorMessage', '设置失败'),
+            'code': result.get('Code')
+        }), 500
+
+@app.route('/getStatus')
+def get_status():
+    """获取设备状态"""
+    return jsonify({
+        'success': True,
+        'data': {
+            'online': device_status['online'],
+            'current_color': device_status['current_color'],
+            'last_update': device_status['last_update']
+        }
+    })
+
+@app.route('/force_status')
+def force_status():
+    """强制调用阿里云 API 查询最新状态，并更新缓存同步给前端"""
+    result = call_aliyun_api('QueryDeviceDetail', {
+        'ProductKey': CONFIG['product_key'],
+        'DeviceName': CONFIG['device_name']
+    })
+    
+    if result.get('Success') and 'Data' in result:
+        data = result['Data']
+        status = data.get('Status', 'OFFLINE')
+        is_online = (status == 'ONLINE')
+        device_status['online'] = is_online
+        device_status['last_update'] = datetime.now().isoformat()
+        
+        # 顺便推送给所有已连接 WebSocket
+        socketio.emit('device_status', {
+            'online': is_online,
+            'color': device_status['current_color'],
+            'timestamp': device_status['last_update']
+        })
+        
+        return jsonify({
+            'success': True,
+            'data': {
+                'online': is_online,
+                'current_color': device_status['current_color'],
+                'last_update': device_status['last_update'],
+                'aliyun_status': status
+            }
+        })
+    else:
+        return jsonify({
+            'success': False,
+            'message': result.get('ErrorMessage', '查询失败')
+        }), 500
+
+# ============= WebSocket 事件 =============
+
+@socketio.on('connect')
+def handle_connect():
+    """客户端连接"""
+    print(f"[WebSocket] 客户端已连接")
+    # 发送当前设备状态
+    emit('device_status', {
+        'online': device_status['online'],
+        'color': device_status['current_color'],
+        'timestamp': device_status['last_update']
+    })
+
+@socketio.on('disconnect')
+def handle_disconnect():
+    """客户端断开"""
+    print(f"[WebSocket] 客户端已断开")
+
+@socketio.on('request_status')
+def handle_request_status():
+    """客户端请求状态"""
+    emit('device_status', {
+        'online': device_status['online'],
+        'color': device_status['current_color'],
+        'timestamp': device_status['last_update']
+    })
+
+# ============= 主程序 =============
+
+if __name__ == '__main__':
+    print('=' * 60)
+    print('🚀 AtomS3 IoT 控制服务器已启动（AMQP 服务端订阅版）')
+    print('=' * 60)
+    print(f'📡 本地访问: http://localhost:5000')
+    print(f'📱 控制面板: http://localhost:5000/')
+    print(f'🎨 设备: {CONFIG["device_name"]}')
+    print(f'📍 区域: {CONFIG["region_id"]}')
+    print('=' * 60)
+    print('功能特性:')
+    print('  ✅ HTTP API - 设备控制')
+    print('  ✅ AMQP - 服务端订阅（不影响设备连接）')
+    print('  ✅ WebSocket - 实时推送到前端')
+    print('=' * 60)
+    
+    # 初始化 AMQP
+    print('\n正在初始化 AMQP 服务端订阅...')
+    if init_amqp():
+        print('✅ AMQP 初始化成功\n')
+    else:
+        print('❌ AMQP 初始化失败\n')
+    
+    # 启动时主动查询设备状态（避免错过已上线的设备）
+    import threading
+    t = threading.Timer(3.0, query_device_status_from_api)
+    t.daemon = True
+    t.start()
+    
+    print('=' * 60)
+    print('按 Ctrl+C 停止服务器')
+    print('=' * 60)
+    
+    # 启动 Flask-SocketIO 服务器
+    socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

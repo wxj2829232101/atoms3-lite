@@ -1,0 +1,12 @@
+{
+  "name": "atoms3-control-panel",
+  "version": "1.0.0",
+  "description": "M5Stack AtomS3 Lite Web Control Panel",
+  "main": "proxy-server.js",
+  "scripts": {
+    "start": "node proxy-server.js"
+  },
+  "keywords": ["iot", "m5stack", "aliyun"],
+  "author": "",
+  "license": "MIT"
+}
