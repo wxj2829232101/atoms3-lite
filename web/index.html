@@ -585,6 +585,22 @@
         }
 
         // ===== 语音合成 TTS (支持 iOS/Android/PC 原生浏览器) =====
+        let speechUnlocked = false;
+
+        function unlockSpeech() {
+            if (speechUnlocked || !window.speechSynthesis) return;
+            // 播放一段静音来解锁引擎
+            const utterance = new SpeechSynthesisUtterance('');
+            utterance.volume = 0;
+            window.speechSynthesis.speak(utterance);
+            speechUnlocked = true;
+            console.log('🔊 语音引擎已解锁');
+
+            // 移除监听器，只需执行一次
+            document.removeEventListener('touchstart', unlockSpeech);
+            document.removeEventListener('click', unlockSpeech);
+        }
+
         function speak(text) {
             if (!window.speechSynthesis) {
                 addLog('⚠️ 当前设备不支持或禁用了原生的语音播报功能', 'e');
@@ -600,6 +616,7 @@
                 const utterance = new SpeechSynthesisUtterance(text);
                 utterance.lang = 'zh-CN';
                 utterance.rate = 1.0;
+                utterance.volume = 1.0;
 
                 // 监听错误事件捕捉诸如用户未进行手势交互被拦截等异常
                 utterance.onerror = (e) => {
@@ -750,6 +767,10 @@
             updateUI(false, null);
             syncStatus().then(() => initWS());
             initAudio().then(() => setupVoiceBtnEvents());
+
+            // 绑定解锁事件
+            document.addEventListener('touchstart', unlockSpeech, { once: true });
+            document.addEventListener('click', unlockSpeech, { once: true });
         });
     </script>
 </body>

@@ -50,3 +50,11 @@
   - 基础的 Python Flask API 后端。
   - 提供 `/setColor` (调用阿里云 `SetDeviceProperty` API 下发指令) 和 `/getStatus` (调用 `QueryDeviceDetail` 接口) 的基础 HTTP RESTful 接口。
   - 基于原生 Fetch 调用的静态 HTML 控制面板界面。
+
+### v4.1 (已修复) - 移动端浏览器语音播放拦截问题 (2026-03-06)
+**问题现象**: 在 iOS/安卓设备上使用 "按住说话" 或点击按钮后的语音状态播报没有声音，报错提示被浏览器拦截。
+**原因分析**: 移动端浏览器禁止网页在非用户直接同步交互（如 await fetch 之后）的上下文中自动播放音频。
+**修复方案 (偷梁换柱/主动解锁机制)**:
+- 在 `web/index.html` 的顶层 `document` 上绑定了一次性的 `touchstart` 和 `click` 监听事件。
+- 当用户打开页面第一次触摸屏幕任何位置时，立刻触发 `window.speechSynthesis.speak(new SpeechSynthesisUtterance(''))` (静音播报)。
+- 该动作利用了用户的首次合法触摸，成功将浏览器的语音引擎变成激活/解锁状态，使得后续带网络延迟的 `speak()` 也能畅通无阻。
