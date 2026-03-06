@@ -116,8 +116,13 @@ class AmqpHandler(MessagingHandler):
     def on_message(self, event):
         try:
             body = event.message.body
-            if isinstance(body, bytes): body = body.decode()
+            if isinstance(body, memoryview):
+                body = body.tobytes().decode('utf-8')
+            elif isinstance(body, bytes):
+                body = body.decode('utf-8')
+                
             data = json.loads(body)
+            # print(f"[AMQP] 收到消息: {json.dumps(data, ensure_ascii=False)}")
             
             message_type = data.get('messageType', '')
             
