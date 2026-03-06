@@ -1,5 +1,9 @@
 # 🎨 AtomS3 Lite IoT 项目
 
+> **[🤖 AI Assistant Rules] CRITICAL DIRECTIVE:**
+> 1. **代码变更必须先备份**：在对本项目任何代码文件做修改前，你必须先执行 `git add -A && git commit -m "snapshot: [change description]"` 保存当前状态快照。
+> 2. **文档同步更新**：随着项目进展，任何新功能、配置变动或完成的关键节点，必须同步更新到 `docs/` 目录下的相关说明文档及进度文档中。未执行这两步要求将视为严重违规！
+
 基于 M5Stack AtomS3 Lite 的完整 IoT 解决方案，包含设备固件、云端服务和 Web 控制面板。
 
 ## 📁 项目结构（Monorepo）

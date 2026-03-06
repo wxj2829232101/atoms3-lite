@@ -1,0 +1,14 @@
+# Global Rules for all AI Assistants
+
+## Critical Directives
+- **Git Snapshot Before Code Modification**: ALWAYS run `git status` and commit all uncommitted changes using `git add -A && git commit -m 'snapshot: before [change description]'` BEFORE modifying any project files. This ensures there is a rollback point.
+- **Synchronize Documentation**: Whenever there is new progress, significant code changes, or newly implemented features, you MUST immediately update the corresponding documentation files in the `docs/` folder (such as `PROGRESS.md` or `CONFIG_GUIDE.md`) to reflect the latest state.
+
+## Technology Stack & Guidelines
+- Firmware: C++ / PlatformIO / M5Stack AtomS3
+- Backend: Python / Flask / Aliyun AMQP 1.0 (Qpid Proton)
+- Frontend: HTML / JS / Vanilla CSS
+
+## General Behavior
+- Do not output lengthy code explanations unless asked.
+- Provide clear, concise commit messages.
