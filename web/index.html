@@ -589,12 +589,11 @@
 
         function unlockSpeech() {
             if (speechUnlocked || !window.speechSynthesis) return;
-            // 播放一段静音来解锁引擎
-            const utterance = new SpeechSynthesisUtterance('');
-            utterance.volume = 0;
+            // 播放一段极短的空白来彻底激活引擎，不要设置为音量0（否则某些 iOS 会全局静音）
+            const utterance = new SpeechSynthesisUtterance(' ');
             window.speechSynthesis.speak(utterance);
             speechUnlocked = true;
-            console.log('🔊 语音引擎已解锁');
+            console.log('🔊 语音引擎已激活');
 
             // 移除监听器，只需执行一次
             document.removeEventListener('touchstart', unlockSpeech);
@@ -635,13 +634,16 @@
         async function setColor(value, name) {
             if (!currentStatus.online) { addLog('设备已离线，无法操作', 'e'); return; }
             setButtonsDisabled(true);
+
+            // 【关键】：必须在网络请求挂起（await）之前，和用户的点击动作同步触发发音
+            speak(`正在变为${name}`);
             addLog(`正在设置为 ${name}...`);
+
             try {
                 const r = await fetch(`${API_BASE}/setColor?value=${value}`);
                 const d = await r.json();
                 if (d.success) {
                     addLog(`命令已发送: ${name}`, 'i');
-                    speak(`已下发指令，正在变为${name}`);
                 }
                 else throw new Error(d.message);
             } catch (e) {
