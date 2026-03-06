@@ -111,6 +111,10 @@ void setup() {
 
   Serial.println("阿里云 IoT 初始化完成");
 
+  // 上报当前连接的 WiFi SSID
+  AliyunIoTSDK::send("WiFiSSID", WiFi.SSID().c_str());
+  Serial.printf("[状态上报] 已同步 WiFi SSID: %s 到阿里云\n", WiFi.SSID().c_str());
+
   // 初始状态：绿灯常亮（表示设备正常运行）
   leds[0] = CRGB::Green;
   FastLED.show();

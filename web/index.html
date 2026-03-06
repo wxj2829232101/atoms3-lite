@@ -465,8 +465,8 @@
                     <div class="status-value" id="colorM">获取中</div>
                 </div>
                 <div class="status-item">
-                    <div class="status-label">设备名称</div>
-                    <div class="status-value" style="font-size:11px">atoms3-lite-001</div>
+                    <div class="status-label">当前网络</div>
+                    <div class="status-value" id="wifiM" style="font-size:11px">—</div>
                 </div>
             </div>
         </div>
@@ -486,8 +486,8 @@
                 <div class="status-value" id="colorPC">获取中...</div>
             </div>
             <div class="status-item">
-                <div class="status-label">设备名称</div>
-                <div class="status-value">atoms3-lite-001</div>
+                <div class="status-label">当前网络</div>
+                <div class="status-value" id="wifiPC">—</div>
             </div>
         </div>
 
@@ -530,7 +530,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
     <script>
         const API_BASE = location.origin.includes('localhost') ? 'http://localhost:5000' : '/api';
-        let currentStatus = { online: false, color: 0 };
+        let currentStatus = { online: false, color: 0, wifi_ssid: '' };
         const colorNames = { 0: '关灯', 1: '红灯', 2: '绿灯', 3: '蓝灯', 4: '黄灯', 5: '紫灯', 6: '青灯', 7: '白灯', 8: '橙灯', 9: '粉灯' };
         const isMobile = () => window.innerWidth <= 640;
 
@@ -577,6 +577,10 @@
                     }
                 }
             });
+            ['wifiM', 'wifiPC'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = (online && currentStatus.wifi_ssid) ? currentStatus.wifi_ssid : '—';
+            });
             setButtonsDisabled(!online);
         }
 
@@ -603,6 +607,7 @@
                 if (d.success) {
                     currentStatus.online = d.data.online;
                     currentStatus.color = d.data.current_color;
+                    if (d.data.wifi_ssid) currentStatus.wifi_ssid = d.data.wifi_ssid;
                     updateUI(currentStatus.online, currentStatus.color);
                     addLog('✅ 状态同步完成', 's');
                 }
@@ -618,6 +623,7 @@
             socket.on('device_status', d => {
                 currentStatus.online = d.online;
                 if (d.color != null) currentStatus.color = d.color;
+                if (d.wifi_ssid != null) currentStatus.wifi_ssid = d.wifi_ssid;
                 updateUI(currentStatus.online, currentStatus.color);
                 addLog(`设备状态: ${d.online ? '🟢 在线' : '⚫ 离线'}`);
             });

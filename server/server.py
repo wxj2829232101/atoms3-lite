@@ -62,7 +62,8 @@ amqp_client = None
 device_status = {
     'online': False,
     'current_color': None,
-    'last_update': None
+    'last_update': None,
+    'wifi_ssid': ''
 }
 
 # ============= AMQP 相关类和函数 =============
@@ -133,27 +134,37 @@ class AmqpHandler(MessagingHandler):
                 
                 if status == 'online':
                     socketio.emit('device_online', {'status': 'online'})
-                    socketio.emit('device_status', {'online': True, 'color': device_status['current_color']})
+                    socketio.emit('device_status', {'online': True, 'color': device_status['current_color'], 'wifi_ssid': device_status.get('wifi_ssid', '')})
                     print(f"[WebSocket] 设备上线")
                 else:
                     socketio.emit('device_offline', {'status': 'offline'})
-                    socketio.emit('device_status', {'online': False, 'color': device_status['current_color']})
+                    socketio.emit('device_status', {'online': False, 'color': device_status['current_color'], 'wifi_ssid': device_status.get('wifi_ssid', '')})
                     print(f"[WebSocket] 设备离线")
             
             elif 'items' in data or 'params' in data:
                 properties = data.get('items', data.get('params', {}))
-                if isinstance(properties, dict) and 'LightSwitch' in properties:
-                    color_value = properties['LightSwitch'].get('value') if isinstance(properties['LightSwitch'], dict) else properties['LightSwitch']
-                    device_status['current_color'] = color_value
+                updated = False
+                if isinstance(properties, dict):
+                    if 'LightSwitch' in properties:
+                        color_value = properties['LightSwitch'].get('value') if isinstance(properties['LightSwitch'], dict) else properties['LightSwitch']
+                        device_status['current_color'] = color_value
+                        updated = True
+                    if 'WiFiSSID' in properties:
+                        wifi_ssid = properties['WiFiSSID'].get('value') if isinstance(properties['WiFiSSID'], dict) else properties['WiFiSSID']
+                        device_status['wifi_ssid'] = wifi_ssid
+                        updated = True
+                        
+                if updated:
                     device_status['last_update'] = datetime.now().isoformat()
                     device_status['online'] = True
                     
                     socketio.emit('device_status', {
                         'online': True,
-                        'color': color_value,
+                        'color': device_status['current_color'],
+                        'wifi_ssid': device_status.get('wifi_ssid', ''),
                         'timestamp': device_status['last_update']
                     })
-                    print(f"[WebSocket] 已推送颜色更新: {color_value}")
+                    print(f"[WebSocket] 已推送属性更新: color={device_status['current_color']}, wifi={device_status.get('wifi_ssid', '')}")
                     
             event.delivery.settle()
         except Exception as e:
@@ -354,6 +365,7 @@ def force_status():
         socketio.emit('device_status', {
             'online': is_online,
             'color': device_status['current_color'],
+            'wifi_ssid': device_status.get('wifi_ssid', ''),
             'timestamp': device_status['last_update']
         })
         
@@ -362,6 +374,7 @@ def force_status():
             'data': {
                 'online': is_online,
                 'current_color': device_status['current_color'],
+                'wifi_ssid': device_status.get('wifi_ssid', ''),
                 'last_update': device_status['last_update'],
                 'aliyun_status': status
             }
