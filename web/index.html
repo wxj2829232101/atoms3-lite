@@ -523,9 +523,17 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 版本号标识 -->
+            <div style="text-align: center; padding: 5px 0 15px; color: #a0aec0; font-size: 11px;">
+                v4.2 | 2026-03-06 14:15
+            </div>
         </div>
 
     </div>
+
+    <!-- 用于主动解锁移动端音频权限的隐藏 audio 标签 -->
+    <audio id="unlockAudio" playsinline style="display:none;"></audio>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
     <script>
@@ -587,13 +595,29 @@
         // ===== 语音合成 TTS (支持 iOS/Android/PC 原生浏览器) =====
         let speechUnlocked = false;
 
+        // 一段非常短的静音 base64 MP3 格式，用于欺骗 iOS/Wechat 激活全局媒体引擎
+        const SILENT_MP3 = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5LjI3LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIwDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq////+7JAAAAAAAAAAAAAAAAAAAAAAD/zBAAABhAEEQhADIAAAEAIAAAAAX/wgD+I+J+J+J+IQAAAAAAAAAAAAAAAAAD/zBAAHgB8ERQgAQAAAAEAIAAAAABwB8GAAAAABAIAAAAAAAAAAAAAAAAAAD/zBAAxAAkEQQAOAAAAEAIAAAAAAAAACAAAAABAIAAAAAAAAAAAAAAAAAAD/zBAA7gAAAAAAAAAAEAIAAAAAAAAAAAAAAAAABAIAAAAAAAAAAAAAAAAAA';
+
         function unlockSpeech() {
-            if (speechUnlocked || !window.speechSynthesis) return;
-            // 播放一段极短的空白来彻底激活引擎，不要设置为音量0（否则某些 iOS 会全局静音）
-            const utterance = new SpeechSynthesisUtterance(' ');
-            window.speechSynthesis.speak(utterance);
+            if (speechUnlocked) return;
+
+            // 1. 解锁 HTML5 Audio
+            const audioEl = document.getElementById('unlockAudio');
+            if (audioEl) {
+                audioEl.src = SILENT_MP3;
+                audioEl.play().then(() => {
+                    console.log('🔇 HTML5 Audio 已激活');
+                }).catch(e => console.log('HTML5 Audio 激活失败', e));
+            }
+
+            // 2. 解锁 Web Speech API
+            if (window.speechSynthesis) {
+                const utterance = new SpeechSynthesisUtterance(' ');
+                window.speechSynthesis.speak(utterance);
+                console.log('🔊 SpeechSynthesis 引擎已激活');
+            }
+
             speechUnlocked = true;
-            console.log('🔊 语音引擎已激活');
 
             // 移除监听器，只需执行一次
             document.removeEventListener('touchstart', unlockSpeech);
