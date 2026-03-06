@@ -586,15 +586,33 @@
 
         // ===== 语音合成 TTS (支持 iOS/Android/PC 原生浏览器) =====
         function speak(text) {
-            if (!window.speechSynthesis) return;
+            if (!window.speechSynthesis) {
+                addLog('⚠️ 当前设备不支持或禁用了原生的语音播报功能', 'e');
+                return;
+            }
 
-            // 为了防止有上次没读完的内容阻断当前的指令播报，先切除旧的音频流
-            window.speechSynthesis.cancel();
+            try {
+                // 仅当确实有正在播放的语音时再试图掐断，避免有些浏览器下出现中断机制 bug
+                if (window.speechSynthesis.speaking) {
+                    window.speechSynthesis.cancel();
+                }
 
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'zh-CN'; // 指定中文语音包
-            utterance.rate = 1.1;     // 稍微加快语速显得更智能自然
-            window.speechSynthesis.speak(utterance);
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 1.0;
+
+                // 监听错误事件捕捉诸如用户未进行手势交互被拦截等异常
+                utterance.onerror = (e) => {
+                    console.error('TTS Error:', e);
+                    addLog(`⚠️ 播报失败: ${e.error || '被浏览器拦截(可能需先点击页面)'}`, 'e');
+                };
+
+                window.speechSynthesis.speak(utterance);
+                addLog(`🔊 播报内容: ${text}`, 'i');
+            } catch (err) {
+                console.error('TTS Catch:', err);
+                addLog(`⚠️ 播报异常: ${err.message}`, 'e');
+            }
         }
 
         async function setColor(value, name) {
