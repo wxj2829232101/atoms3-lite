@@ -3,59 +3,65 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AtomS3 IoT 控制中心</title>
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
         }
 
+        :root {
+            --accent: #667eea;
+            --accent2: #764ba2;
+        }
+
+        /* ===================== PC 布局 ===================== */
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
             min-height: 100vh;
             display: flex;
-            justify-content: center;
             align-items: center;
-            padding: 20px;
+            justify-content: center;
+            padding: 24px;
         }
 
-        .container {
-            background: rgba(255, 255, 255, 0.95);
+        .card {
+            background: rgba(255, 255, 255, 0.97);
             border-radius: 24px;
-            padding: 40px;
-            max-width: 600px;
+            padding: 36px;
             width: 100%;
+            max-width: 600px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            backdrop-filter: blur(10px);
         }
 
-        h1 {
+        .pc-title {
             text-align: center;
             color: #2d3748;
-            margin-bottom: 10px;
-            font-size: 28px;
+            font-size: 26px;
             font-weight: 700;
+            margin-bottom: 4px;
         }
 
-        .subtitle {
+        .pc-sub {
             text-align: center;
             color: #718096;
-            margin-bottom: 30px;
-            font-size: 14px;
+            font-size: 13px;
+            margin-bottom: 24px;
         }
 
-        .device-status {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 20px;
+        /* 状态栏 */
+        .status-bar {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
             border-radius: 16px;
-            margin-bottom: 30px;
+            padding: 14px 20px;
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            color: white;
+            margin-bottom: 24px;
         }
 
         .status-item {
@@ -65,236 +71,419 @@
         }
 
         .status-label {
-            font-size: 12px;
-            opacity: 0.9;
-            margin-bottom: 5px;
+            font-size: 11px;
+            opacity: 0.85;
+            margin-bottom: 3px;
         }
 
         .status-value {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 600;
         }
 
-        .online-indicator {
-            width: 10px;
-            height: 10px;
+        .dot {
+            width: 9px;
+            height: 9px;
             border-radius: 50%;
-            background: #cbd5e0;
-            /* 默认灰色，加载中 */
+            background: #a0aec0;
             display: inline-block;
             margin-right: 5px;
-            animation: none;
         }
 
         @keyframes pulse {
 
             0%,
             100% {
-                opacity: 1;
+                opacity: 1
             }
 
             50% {
-                opacity: 0.5;
+                opacity: .4
             }
         }
 
+        /* 颜色网格 */
         .color-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-            gap: 15px;
-            margin-bottom: 30px;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
         }
 
-        .color-btn {
+        .cbtn {
             aspect-ratio: 1;
             border: none;
-            border-radius: 16px;
+            border-radius: 14px;
             cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
             color: white;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            font-size: 10px;
+            font-weight: 600;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+            transition: transform .18s, box-shadow .18s;
             position: relative;
             overflow: hidden;
         }
 
-        .color-btn:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        .cbtn .em {
+            font-size: 22px;
+            line-height: 1;
         }
 
-        .color-btn:active {
-            transform: translateY(-2px);
+        .cbtn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 7px 20px rgba(0, 0, 0, .25);
         }
 
-        .color-btn:disabled {
-            opacity: 0.6;
+        .cbtn:active {
+            transform: scale(.93);
+        }
+
+        .cbtn:disabled {
+            opacity: .5;
             cursor: not-allowed;
             transform: none;
         }
 
-        .color-btn::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 0;
-            height: 0;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.3);
-            transform: translate(-50%, -50%);
-            transition: width 0.6s, height 0.6s;
-        }
-
-        .color-btn:active::before {
-            width: 300px;
-            height: 300px;
-        }
-
-        .btn-off {
+        .c0 {
             background: linear-gradient(135deg, #4a5568, #2d3748);
         }
 
-        .btn-red {
+        .c1 {
             background: linear-gradient(135deg, #fc8181, #f56565);
         }
 
-        .btn-green {
+        .c2 {
             background: linear-gradient(135deg, #68d391, #48bb78);
         }
 
-        .btn-blue {
+        .c3 {
             background: linear-gradient(135deg, #63b3ed, #4299e1);
         }
 
-        .btn-yellow {
+        .c4 {
             background: linear-gradient(135deg, #fbd38d, #f6ad55);
         }
 
-        .btn-purple {
+        .c5 {
             background: linear-gradient(135deg, #b794f4, #9f7aea);
         }
 
-        .btn-cyan {
+        .c6 {
             background: linear-gradient(135deg, #76e4f7, #4fd1c5);
         }
 
-        .btn-white {
-            background: linear-gradient(135deg, #f7fafc, #e2e8f0);
+        .c7 {
+            background: linear-gradient(135deg, #e2e8f0, #cbd5e0);
             color: #2d3748;
         }
 
-        .btn-orange {
-            background: linear-gradient(135deg, #fbb6ce, #ed8936);
+        .c8 {
+            background: linear-gradient(135deg, #fbd38d, #ed8936);
         }
 
-        .btn-pink {
+        .c9 {
             background: linear-gradient(135deg, #fbb6ce, #ed64a6);
         }
 
-        .log-container {
-            background: #f7fafc;
-            border-radius: 12px;
-            padding: 20px;
-            max-height: 200px;
-            overflow-y: auto;
-        }
-
-        .log-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: #2d3748;
-            margin-bottom: 10px;
-        }
-
-        .log-entry {
-            font-size: 13px;
-            color: #4a5568;
-            padding: 8px 0;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        .log-entry:last-child {
-            border-bottom: none;
-        }
-
-        .log-time {
-            color: #a0aec0;
-            font-size: 11px;
-            margin-right: 10px;
-        }
-
-        .success {
-            color: #48bb78;
-        }
-
-        .error {
-            color: #c53030;
-        }
-
-        .voice-control {
+        /* 语音按钮 */
+        .voice-wrap {
             display: flex;
             justify-content: center;
-            margin-bottom: 30px;
+            margin-bottom: 20px;
         }
 
-        .voice-btn {
+        .vbtn {
             background: linear-gradient(135deg, #48bb78, #38a169);
             color: white;
             border: none;
             border-radius: 50px;
-            padding: 15px 40px;
-            font-size: 18px;
-            font-weight: 600;
+            padding: 14px 52px;
+            font-size: 17px;
+            font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 10px 25px rgba(72, 187, 120, 0.4);
-            transition: all 0.2s ease;
+            box-shadow: 0 8px 24px rgba(72, 187, 120, .4);
+            transition: all .2s;
             user-select: none;
             -webkit-user-select: none;
-            width: 80%;
-            max-width: 300px;
+            touch-action: none;
+            letter-spacing: .5px;
         }
 
-        .voice-btn:active,
-        .voice-btn.recording {
-            transform: scale(0.95);
-            background: linear-gradient(135deg, #e53e3e, #c53030);
-            box-shadow: 0 5px 15px rgba(229, 62, 62, 0.4);
+        .vbtn.recording {
+            background: linear-gradient(135deg, #fc8181, #e53e3e);
+            box-shadow: 0 8px 24px rgba(229, 62, 62, .45);
+            transform: scale(.96);
         }
 
-        @media (max-width: 600px) {
-            .container {
-                padding: 24px;
+        /* 日志 */
+        .log-box {
+            background: #f7fafc;
+            border-radius: 14px;
+            padding: 14px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .log-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 8px;
+        }
+
+        .log-row {
+            font-size: 12px;
+            color: #4a5568;
+            padding: 5px 0;
+            border-bottom: 1px solid #edf2f7;
+            display: flex;
+            gap: 8px;
+            line-height: 1.4;
+        }
+
+        .log-row:last-child {
+            border-bottom: none;
+        }
+
+        .log-t {
+            color: #a0aec0;
+            font-size: 11px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .s {
+            color: #2f855a;
+        }
+
+        .e {
+            color: #c53030;
+        }
+
+        .i {
+            color: #2c5282;
+        }
+
+        /* ===================== 手机端布局 ===================== */
+        @media (max-width: 640px) {
+            body {
+                display: block;
+                background: #eef0f8;
+                padding: 0;
+                min-height: 0;
+                height: 100vh;
+                height: 100dvh;
+                overscroll-behavior: none;
             }
 
-            h1 {
-                font-size: 24px;
+            /* 卡片变为满屏 flex 列 */
+            .card {
+                height: 100vh;
+                height: 100dvh;
+                border-radius: 0;
+                padding: 0;
+                max-width: 100%;
+                box-shadow: none;
+                background: transparent;
+                display: flex;
+                flex-direction: column;
             }
 
+            /* 顶部 Header */
+            .m-header {
+                background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+                padding: 12px 16px;
+                padding-top: max(env(safe-area-inset-top, 12px), 12px);
+                flex-shrink: 0;
+            }
+
+            .m-header-title {
+                color: white;
+                font-size: 16px;
+                font-weight: 700;
+                margin-bottom: 10px;
+                text-align: center;
+            }
+
+            /* PC 专有 header 隐藏 */
+            .pc-title,
+            .pc-sub {
+                display: none;
+            }
+
+            /* 状态栏嵌入 header */
+            .status-bar {
+                background: rgba(255, 255, 255, 0.15);
+                border-radius: 12px;
+                padding: 9px 14px;
+                margin: 0;
+            }
+
+            .status-label {
+                font-size: 10px;
+            }
+
+            .status-value {
+                font-size: 13px;
+            }
+
+            /* 中间区域：根据内部元素高度自动撑开，不再自身拉伸 */
+            .m-main {
+                flex-shrink: 0;
+                padding: 16px;
+                background: #eef0f8;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* 颜色按钮网格：紧凑的方形 */
             .color-grid {
-                grid-template-columns: repeat(2, 1fr);
+                display: grid;
+                grid-template-columns: repeat(5, 1fr);
+                gap: 12px 10px;
+                margin-bottom: 20px;
+            }
+
+            .cbtn {
+                border-radius: 14px;
+                font-size: 11px;
+                aspect-ratio: 1;
+                /* 恢复正方形 */
+                min-height: auto;
+            }
+
+            .cbtn .em {
+                font-size: 22px;
+                margin-bottom: 4px;
+            }
+
+            /* 语音按钮：固定高度，撑满宽 */
+            .voice-wrap {
+                margin-bottom: 0;
+                flex-shrink: 0;
+            }
+
+            .vbtn {
+                width: 100%;
+                border-radius: 16px;
+                padding: 16px;
+                font-size: 16px;
+                height: 56px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            /* 底部日志面板：占据下方所有剩余自由空间，带来分屏感 */
+            .m-log {
+                flex: 1;
+                min-height: 200px;
+                background: white;
+                border-radius: 20px 20px 0 0;
+                box-shadow: 0 -4px 20px rgba(0, 0, 0, .07);
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                display: flex;
+                flex-direction: column;
+            }
+
+            .m-log-handle {
+                display: none !important;
+            }
+
+            .log-box {
+                flex: 1;
+                min-height: 0;
+                background: transparent;
+                border-radius: 0;
+                padding: 6px 14px 12px;
+                overflow-y: auto;
+            }
+        }
+
+        /* 默认隐藏移动端 header，仅移动端显示 */
+        .m-header {
+            display: none;
+        }
+
+        .m-main {
+            display: contents;
+        }
+
+        /* PC 时内容直接"透传" */
+        .m-log {
+            display: contents;
+        }
+
+        .m-log-handle {
+            display: none;
+        }
+
+        @media (max-width: 640px) {
+            .m-header {
+                display: block;
+            }
+
+            .m-main {
+                display: flex;
+            }
+
+            .m-log {
+                display: flex;
+            }
+
+            .m-log-handle {
+                display: block;
+            }
+
+            /* PC status-bar 居于 card 里，手机已移入 m-header，隐藏原位置 */
+            .pc-status {
+                display: none;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <h1>🎨 AtomS3 灯光控制</h1>
-        <p class="subtitle">M5Stack AtomS3 Lite RGB LED 控制面板</p>
+    <div class="card">
 
-        <div class="device-status">
+        <!-- 移动端顶部 header（PC 不显示） -->
+        <div class="m-header">
+            <div class="m-header-title">🎨 AtomS3 灯光控制</div>
+            <div class="status-bar">
+                <div class="status-item">
+                    <div class="status-label">设备状态</div>
+                    <div class="status-value"><span class="dot" id="dotM"></span><span id="statusM">加载中</span></div>
+                </div>
+                <div class="status-item">
+                    <div class="status-label">当前颜色</div>
+                    <div class="status-value" id="colorM">获取中</div>
+                </div>
+                <div class="status-item">
+                    <div class="status-label">设备名称</div>
+                    <div class="status-value" style="font-size:11px">atoms3-lite-001</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PC 专有 header -->
+        <h1 class="pc-title">🎨 AtomS3 灯光控制</h1>
+        <p class="pc-sub">M5Stack AtomS3 Lite RGB LED 控制面板</p>
+
+        <!-- PC 状态栏 -->
+        <div class="status-bar pc-status">
             <div class="status-item">
                 <div class="status-label">设备状态</div>
-                <div class="status-value">
-                    <span class="online-indicator"></span>
-                    <span id="deviceStatus">加载中...</span>
-                </div>
+                <div class="status-value"><span class="dot" id="dotPC"></span><span id="statusPC">加载中...</span></div>
             </div>
             <div class="status-item">
                 <div class="status-label">当前颜色</div>
-                <div class="status-value" id="currentColor">获取中...</div>
+                <div class="status-value" id="colorPC">获取中...</div>
             </div>
             <div class="status-item">
                 <div class="status-label">设备名称</div>
@@ -302,276 +491,210 @@
             </div>
         </div>
 
-        <div class="color-grid">
-            <button class="color-btn btn-off" onclick="setColor(0, '关灯')">⚫ 关灯</button>
-            <button class="color-btn btn-red" onclick="setColor(1, '红灯')">🔴 红灯</button>
-            <button class="color-btn btn-green" onclick="setColor(2, '绿灯')">🟢 绿灯</button>
-            <button class="color-btn btn-blue" onclick="setColor(3, '蓝灯')">🔵 蓝灯</button>
-            <button class="color-btn btn-yellow" onclick="setColor(4, '黄灯')">🟡 黄灯</button>
-            <button class="color-btn btn-purple" onclick="setColor(5, '紫灯')">🟣 紫灯</button>
-            <button class="color-btn btn-cyan" onclick="setColor(6, '青灯')">🩵 青灯</button>
-            <button class="color-btn btn-white" onclick="setColor(7, '白灯')">⚪ 白灯</button>
-            <button class="color-btn btn-orange" onclick="setColor(8, '橙灯')">🟠 橙灯</button>
-            <button class="color-btn btn-pink" onclick="setColor(9, '粉灯')">🩷 粉灯</button>
+        <!-- 中间内容（颜色按钮 + 语音按钮） -->
+        <div class="m-main">
+            <div class="color-grid">
+                <button class="cbtn c0" onclick="setColor(0,'关灯')"><span class="em">⚫</span>关灯</button>
+                <button class="cbtn c1" onclick="setColor(1,'红灯')"><span class="em">🔴</span>红灯</button>
+                <button class="cbtn c2" onclick="setColor(2,'绿灯')"><span class="em">🟢</span>绿灯</button>
+                <button class="cbtn c3" onclick="setColor(3,'蓝灯')"><span class="em">🔵</span>蓝灯</button>
+                <button class="cbtn c4" onclick="setColor(4,'黄灯')"><span class="em">🟡</span>黄灯</button>
+                <button class="cbtn c5" onclick="setColor(5,'紫灯')"><span class="em">🟣</span>紫灯</button>
+                <button class="cbtn c6" onclick="setColor(6,'青灯')"><span class="em">🩵</span>青灯</button>
+                <button class="cbtn c7" onclick="setColor(7,'白灯')"><span class="em">⚪</span>白灯</button>
+                <button class="cbtn c8" onclick="setColor(8,'橙灯')"><span class="em">🟠</span>橙灯</button>
+                <button class="cbtn c9" onclick="setColor(9,'粉灯')"><span class="em">🩷</span>粉灯</button>
+            </div>
+
+            <div class="voice-wrap">
+                <button id="voiceBtn" class="vbtn">🎤 按住说话</button>
+            </div>
         </div>
 
-        <div class="voice-control">
-            <button id="voiceBtn" class="voice-btn">🎤 按住说话</button>
-        </div>
-
-        <div class="log-container">
-            <div class="log-title">📋 操作日志</div>
-            <div id="logEntries">
-                <div class="log-entry">
-                    <span class="log-time">等待操作...</span>
+        <!-- 底部日志 -->
+        <div class="m-log">
+            <div class="m-log-handle"></div>
+            <div class="log-box">
+                <div class="log-title">📋 操作日志</div>
+                <div id="logEntries">
+                    <div class="log-row">
+                        <span class="log-t">--:--:--</span>
+                        <span>等待操作...</span>
+                    </div>
                 </div>
             </div>
         </div>
+
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
     <script>
-        const API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:5000' : '/api';
-
-        // 颜色映射代码不变，但我们存一份全局状态
+        const API_BASE = location.origin.includes('localhost') ? 'http://localhost:5000' : '/api';
         let currentStatus = { online: false, color: 0 };
-        const colorNames = {
-            0: '关灯', 1: '红灯', 2: '绿灯', 3: '蓝灯', 4: '黄灯',
-            5: '紫灯', 6: '青灯', 7: '白灯', 8: '橙灯', 9: '粉灯'
-        };
+        const colorNames = { 0: '关灯', 1: '红灯', 2: '绿灯', 3: '蓝灯', 4: '黄灯', 5: '紫灯', 6: '青灯', 7: '白灯', 8: '橙灯', 9: '粉灯' };
+        const isMobile = () => window.innerWidth <= 640;
 
-        // 添加日志
-        function addLog(message, type = 'info') {
-            const logEntries = document.getElementById('logEntries');
-            const time = new Date().toLocaleTimeString('zh-CN');
-            const entry = document.createElement('div');
-            entry.className = 'log-entry';
-
-            let className = '';
-            if (type === 'success') className = 'success';
-            if (type === 'error') className = 'error';
-
-            entry.innerHTML = `<span class="log-time">${time}</span><span class="${className}">${message}</span>`;
-            logEntries.insertBefore(entry, logEntries.firstChild);
-
-            // 只保留最近10条日志
-            while (logEntries.children.length > 10) {
-                logEntries.removeChild(logEntries.lastChild);
-            }
+        function addLog(msg, type = '') {
+            const entries = document.getElementById('logEntries');
+            const t = new Date().toLocaleTimeString('zh-CN');
+            const row = document.createElement('div');
+            row.className = 'log-row';
+            row.innerHTML = `<span class="log-t">${t}</span><span class="${type}">${msg}</span>`;
+            entries.insertBefore(row, entries.firstChild);
+            while (entries.children.length > 30) entries.removeChild(entries.lastChild);
         }
 
-        // 禁用/启用所有按钮
-        function setButtonsDisabled(disabled) {
-            document.querySelectorAll('.color-btn').forEach(btn => {
-                btn.disabled = disabled;
+        function setButtonsDisabled(v) {
+            document.querySelectorAll('.cbtn').forEach(b => b.disabled = v);
+        }
+
+        function updateUI(online, color) {
+            const ids = isMobile()
+                ? { dot: 'dotM', status: 'statusM', color: 'colorM' }
+                : { dot: 'dotPC', status: 'statusPC', color: 'colorPC' };
+            // 同时更新两套元素
+            ['dotM', 'dotPC'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.background = online ? '#68d391' : '#a0aec0';
+                el.style.animation = online ? 'pulse 2s infinite' : 'none';
             });
+            ['statusM', 'statusPC'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = online ? '在线' : '离线';
+            });
+            ['colorM', 'colorPC'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = color != null ? (colorNames[color] || '未知') : '—';
+            });
+            setButtonsDisabled(!online);
         }
 
-        function updateUI(online, colorCode) {
-            const statusEl = document.getElementById('deviceStatus');
-            const indicatorEl = document.querySelector('.online-indicator');
-            const colorEl = document.getElementById('currentColor');
-
-            if (online) {
-                statusEl.textContent = '在线';
-                indicatorEl.style.background = '#48bb78';
-                indicatorEl.style.animation = 'pulse 2s infinite';
-                setButtonsDisabled(false);
-            } else {
-                statusEl.textContent = '离线';
-                indicatorEl.style.background = '#a0aec0';
-                indicatorEl.style.animation = 'none';
-                setButtonsDisabled(true); // 离线时禁止点击
-            }
-
-            if (colorCode !== null && colorCode !== undefined) {
-                colorEl.textContent = colorNames[colorCode] || '未知';
-            } else {
-                colorEl.textContent = online ? '未知' : '未知 (离线)';
-            }
-        }
-
-        // 设置设备属性
-        async function setColor(value, colorName) {
-            if (!currentStatus.online) {
-                addLog('设备已离线，无法操作', 'error');
-                return;
-            }
-
+        async function setColor(value, name) {
+            if (!currentStatus.online) { addLog('设备已离线，无法操作', 'e'); return; }
             setButtonsDisabled(true);
-            addLog(`正在请求设置为 ${colorName}...`);
-
+            addLog(`正在设置为 ${name}...`);
             try {
-                const response = await fetch(`${API_BASE}/setColor?value=${value}`);
-                const result = await response.json();
-
-                if (result.success) {
-                    // 不直接在这里显示成功，而是等待 WebSocket 的状态回传
-                    addLog(`命令已发送: ${colorName}`);
-                } else {
-                    throw new Error(result.message || '设置失败');
-                }
-            } catch (error) {
-                addLog(`❌ 设置失败: ${error.message}`, 'error');
-                console.error('错误详情:', error);
+                const r = await fetch(`${API_BASE}/setColor?value=${value}`);
+                const d = await r.json();
+                if (d.success) { addLog(`命令已发送: ${name}`, 'i'); }
+                else throw new Error(d.message);
+            } catch (e) {
+                addLog(`❌ 设置失败: ${e.message}`, 'e');
+            } finally {
                 setButtonsDisabled(false);
             }
         }
 
-        async function forceSyncStatus() {
-            addLog('正在向阿里云同步最新状态...', 'info');
+        async function syncStatus() {
             try {
-                const response = await fetch(`${API_BASE}/force_status`);
-                const result = await response.json();
-                if (result.success) {
-                    currentStatus.online = result.data.online;
-                    currentStatus.color = result.data.current_color;
+                const r = await fetch(`${API_BASE}/force_status`);
+                const d = await r.json();
+                if (d.success) {
+                    currentStatus.online = d.data.online;
+                    currentStatus.color = d.data.current_color;
                     updateUI(currentStatus.online, currentStatus.color);
-                    addLog('✅ 状态同步完成', 'success');
-                } else {
-                    throw new Error(result.message);
+                    addLog('✅ 状态同步完成', 's');
                 }
-            } catch (error) {
-                addLog(`状态同步失败: ${error.message}`, 'error');
-            }
+            } catch (e) { addLog(`状态同步失败: ${e.message}`, 'e'); }
         }
 
-        // WebSocket 连接与监听
-        function initWebSocket() {
-            const socketUrl = window.location.origin.includes('localhost') ? 'http://localhost:5000' : window.location.origin;
-            const socketPath = window.location.origin.includes('localhost') ? '' : '/socket.io';
-
-            addLog(`正在建立实时连接...`);
-            const socket = io(socketUrl, { path: socketPath });
-
-            socket.on('connect', () => {
-                addLog('✅ 实时通道已连接', 'success');
-            });
-
-            socket.on('disconnect', () => {
-                addLog('❌ 实时通道断开', 'error');
-            });
-
-            socket.on('device_status', (data) => {
-                currentStatus.online = data.online;
-                if (data.color !== undefined && data.color !== null) {
-                    currentStatus.color = data.color;
-                }
+        function initWS() {
+            const url = location.origin.includes('localhost') ? 'http://localhost:5000' : location.origin;
+            const path = location.origin.includes('localhost') ? '' : '/socket.io';
+            const socket = io(url, { path });
+            socket.on('connect', () => addLog('✅ 实时通道已连接', 's'));
+            socket.on('disconnect', () => addLog('❌ 实时通道断开', 'e'));
+            socket.on('device_status', d => {
+                currentStatus.online = d.online;
+                if (d.color != null) currentStatus.color = d.color;
                 updateUI(currentStatus.online, currentStatus.color);
-                addLog(`收到设备最新状态: ${currentStatus.online ? '在线' : '离线'}`, 'info');
+                addLog(`设备状态: ${d.online ? '🟢 在线' : '⚫ 离线'}`);
             });
-
-            socket.on('device_online', () => {
-                currentStatus.online = true;
-                updateUI(true, currentStatus.color);
-                addLog('🔔 设备已上线', 'success');
-            });
-
-            socket.on('device_offline', () => {
-                currentStatus.online = false;
-                updateUI(false, currentStatus.color);
-                addLog('🔔 设备已离线', 'error');
+            socket.on('device_online', () => { currentStatus.online = true; updateUI(true, currentStatus.color); addLog('🔔 设备已上线', 's'); });
+            socket.on('device_offline', () => { currentStatus.online = false; updateUI(false, currentStatus.color); addLog('🔔 设备已离线', 'e'); });
+            socket.on('voice_status', d => {
+                const t = d.status === 'success' ? 's' : d.status === 'error' ? 'e' : 'i';
+                const msg = d.text ? `🗣️ <b>"${d.text}"</b><br>➥ ${d.message}` : d.message;
+                addLog(msg, t);
             });
         }
 
-        // === 语音录制相关逻辑 ===
-        let mediaRecorder;
-        let audioChunks = [];
+        // ===== 录音 =====
+        let recorder, chunks = [], mimeType = 'audio/webm';
 
         async function initAudio() {
             try {
-                // 仅请求音频权限
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+                else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+                else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+                else mimeType = '';
+
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                mediaRecorder = new MediaRecorder(stream);
+                recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
 
-                mediaRecorder.ondataavailable = (event) => {
-                    if (event.data.size > 0) {
-                        audioChunks.push(event.data);
-                    }
+                recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+                recorder.onstop = async () => {
+                    const mt = recorder.mimeType || mimeType || 'audio/webm';
+                    const blob = new Blob(chunks, { type: mt });
+                    console.log(`[Audio] fmt:${mt} size:${blob.size}`);
+                    blob.size > 0 ? await uploadAudio(blob, mt) : addLog('❌ 录音为空，请重试', 'e');
                 };
-
-                mediaRecorder.onstop = async () => {
-                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                    audioChunks = [];
-                    await uploadAudio(audioBlob);
-                };
+                addLog('✅ 麦克风已就绪', 's');
             } catch (err) {
-                console.error('无法获取麦克风权限:', err);
-                addLog('❌ 无法获取麦克风权限，请点击允许或改用 HTTPS 访问', 'error');
+                if (err.name === 'NotAllowedError') addLog('❌ 麦克风权限被拒绝', 'e');
+                else addLog(`❌ 麦克风初始化失败: ${err.message}`, 'e');
             }
         }
 
-        async function uploadAudio(blob) {
-            addLog('正在发送语音到云端...', 'info');
-            const formData = new FormData();
-            formData.append('audio', blob, 'voice.webm');
-
+        async function uploadAudio(blob, mt) {
+            addLog('正在发送语音...');
+            const fd = new FormData();
+            const ext = mt.includes('mp4') ? 'mp4' : 'webm';
+            fd.append('audio', blob, `voice.${ext}`);
+            fd.append('mime_type', mt);
             try {
-                const response = await fetch(`${API_BASE}/api/voice/upload`, {
-                    method: 'POST',
-                    body: formData
-                });
-                const result = await response.json();
-                if (result.success) {
-                    addLog(`✅ 语音发送成功 (${result.data.filename})`, 'success');
-                } else {
-                    throw new Error(result.message || '上传失败');
-                }
-            } catch (err) {
-                addLog(`❌ 语音发送失败: ${err.message}`, 'error');
-            }
+                const r = await fetch(`${API_BASE}/api/voice/upload`, { method: 'POST', body: fd });
+                const d = await r.json();
+                if (d.success) addLog('✅ 语音已提交，等待识别...', 's');
+                else throw new Error(d.message);
+            } catch (e) { addLog(`❌ 发送失败: ${e.message}`, 'e'); }
         }
 
-        function setupVoiceButton() {
+        function setupVoiceBtnEvents() {
             const btn = document.getElementById('voiceBtn');
-
-            const startRecording = (e) => {
-                e.preventDefault(); // 防止移动端选中文本或触发右键
-                if (!mediaRecorder) {
-                    addLog('❌ 麦克风未初始化，无法录音', 'error');
-                    // 尝试再次请求权限
-                    initAudio();
-                    return;
-                }
-                if (mediaRecorder.state === 'inactive') {
-                    audioChunks = [];
-                    mediaRecorder.start();
+            const start = e => {
+                e.preventDefault();
+                if (!recorder) { addLog('❌ 麦克风未初始化', 'e'); initAudio(); return; }
+                if (recorder.state === 'inactive') {
+                    chunks = [];
+                    recorder.start(200);
                     btn.classList.add('recording');
                     btn.textContent = '🎙️ 松开发送...';
-                    addLog('正在录音...');
+                    addLog('🎙️ 正在录音...');
                 }
             };
-
-            const stopRecording = (e) => {
-                e.preventDefault();
-                if (mediaRecorder && mediaRecorder.state === 'recording') {
-                    mediaRecorder.stop();
+            const stop = e => {
+                if (e) e.preventDefault();
+                if (recorder && recorder.state === 'recording') {
+                    try { recorder.requestData(); } catch (_) { }
+                    recorder.stop();
                     btn.classList.remove('recording');
                     btn.textContent = '🎤 按住说话';
                 }
             };
-
-            // 针对移动端触摸和桌面端鼠标绑定事件
-            btn.addEventListener('mousedown', startRecording);
-            btn.addEventListener('touchstart', startRecording, { passive: false });
-
-            btn.addEventListener('mouseup', stopRecording);
-            btn.addEventListener('touchend', stopRecording, { passive: false });
-            btn.addEventListener('mouseleave', stopRecording); // 滑出按钮范围时也停止
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('mouseup', stop);
+            btn.addEventListener('touchend', stop, { passive: false });
+            btn.addEventListener('mouseleave', stop);
+            btn.addEventListener('touchcancel', stop, { passive: false });
         }
 
-        // 页面加载完成
         window.addEventListener('load', () => {
-            // 首先强刷 HTTP
-            forceSyncStatus().then(() => {
-                // 然后建立 Websocket 长连接监听变化
-                initWebSocket();
-            });
-
-            // 初始化录音并绑定按钮
-            initAudio().then(() => {
-                setupVoiceButton();
-            });
+            updateUI(false, null);
+            syncStatus().then(() => initWS());
+            initAudio().then(() => setupVoiceBtnEvents());
         });
     </script>
 </body>

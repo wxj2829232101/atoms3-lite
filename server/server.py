@@ -20,13 +20,23 @@ from urllib.parse import quote
 import os
 import threading
 
-# AMQP 客户端 (STOMP 协议)
+# 阿里云百炼 SDK
 try:
-    import stomp
-    import ssl
+    import dashscope
+    from dashscope.audio.asr import Recognition
+    from dashscope import Generation
 except ImportError:
-    print("警告: stomp.py 未安装，AMQP 功能不可用")
-    print("请运行: pip3 install stomp.py")
+    print("警告: dashscope 未安装，AI 语音功能不可用")
+    print("请运行: pip3 install dashscope")
+
+# AMQP 客户端 (Proton 协议 - 阿里云企业版要求 AMQP 1.0)
+try:
+    from proton import SSLDomain
+    from proton.handlers import MessagingHandler
+    from proton.reactor import Container
+except ImportError:
+    print("警告: qpid-proton 未安装，AMQP 功能不可用")
+    print("请运行: pip3 install qpid-proton")
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'iot-secret-key-2026'
@@ -57,26 +67,60 @@ device_status = {
 
 # ============= AMQP 相关类和函数 =============
 
-class MyListener(stomp.ConnectionListener):
-    """AMQP(STOMP) 客户端处理器"""
-    def __init__(self, conn):
-        self.conn = conn
+def make_amqp_creds():
+    ts = str(int(time.time() * 1000))
+    cid = str(uuid.uuid4()).replace('-', '')[:32]
+    username = (
+        f"{cid}|"
+        f"iotInstanceId={CONFIG.get('iot_instance_id', '')},"
+        f"authMode=aksign,"
+        f"signMethod=hmacsha1,"
+        f"consumerGroupId={CONFIG['consumer_group']},"
+        f"authId={CONFIG['access_key_id']},"
+        f"timestamp={ts}|"
+    )
+    sts = f"authId={CONFIG['access_key_id']}&timestamp={ts}"
+    sig = hmac.new(CONFIG['access_key_secret'].encode('utf-8'), sts.encode('utf-8'), hashlib.sha1).digest()
+    password = base64.b64encode(sig).decode('utf-8')
+    return username, password, ts
 
-    def on_error(self, frame):
-        print(f"[AMQP] ❌ 错误: {frame.body}")
+class AmqpHandler(MessagingHandler):
+    """阿里云 AMQP 1.0 客户端处理器"""
+    def __init__(self, host, port):
+        super().__init__()
+        self.host = host
+        self.port = port
+        self.conn = None
 
-    def on_message(self, frame):
-        """接收到消息"""
+    def on_start(self, event):
+        u, p, ts = make_amqp_creds()
+        ssl = SSLDomain(SSLDomain.MODE_CLIENT)
+        ssl.set_peer_authentication(SSLDomain.ANONYMOUS_PEER)
+        print(f"[AMQP] 正在连接: amqps://{self.host}:{self.port}")
+        self.conn = event.container.connect(
+            url=f"amqps://{self.host}:{self.port}",
+            user=u, password=p,
+            ssl_domain=ssl, sasl_enabled=True, allowed_mechs="PLAIN", heartbeat=100
+        )
+
+    def on_connection_opened(self, event):
+        print("[AMQP] ✅ 连接认证成功！")
+        event.container.create_receiver(self.conn, CONFIG['consumer_group'])
+
+    def on_link_opened(self, event):
+        print("[AMQP] ✅ 订阅成功！等待消息...")
+        device_status['online'] = True
+        socketio.emit('device_online', {'status': 'online'})
+        socketio.emit('device_status', {'online': True, 'color': device_status['current_color']})
+
+    def on_message(self, event):
         try:
-            body = frame.body
+            body = event.message.body
+            if isinstance(body, bytes): body = body.decode()
             data = json.loads(body)
-            print(f"[AMQP] 收到消息: {json.dumps(data, ensure_ascii=False, indent=2)}")
             
-            # 处理不同类型的消息
             message_type = data.get('messageType', '')
-            print(f"[AMQP] 消息类型: {message_type}")
             
-            # 设备上下线消息
             if message_type == 'deviceStatus':
                 status = data.get('status', 'offline')
                 device_status['online'] = (status == 'online')
@@ -91,7 +135,6 @@ class MyListener(stomp.ConnectionListener):
                     socketio.emit('device_status', {'online': False, 'color': device_status['current_color']})
                     print(f"[WebSocket] 设备离线")
             
-            # 设备属性上报
             elif 'items' in data or 'params' in data:
                 properties = data.get('items', data.get('params', {}))
                 if isinstance(properties, dict) and 'LightSwitch' in properties:
@@ -106,33 +149,24 @@ class MyListener(stomp.ConnectionListener):
                         'timestamp': device_status['last_update']
                     })
                     print(f"[WebSocket] 已推送颜色更新: {color_value}")
-            
+                    
+            event.delivery.settle()
         except Exception as e:
             print(f"[AMQP] 消息处理错误: {e}")
-            import traceback
-            traceback.print_exc()
 
-    def on_heartbeat_timeout(self):
-        print('[AMQP] 心跳超时')
-
-    def on_connected(self, headers):
-        print("[AMQP] ✅ 连接成功！")
-        # 阿里云要求订阅 topic 以接收消息
-        self.conn.subscribe(destination='/topic/#', id=1, ack='auto')
-        print("[AMQP] 已订阅消费组，等待消息...")
-        
-        # 标记设备在线（初始状态已由主动查询处理，这里发送当前状态）
-        socketio.emit('device_status', {
-            'online': device_status['online'],
-            'color': device_status['current_color']
-        })
-
-    def on_disconnected(self):
-        print('[AMQP] 连接断开')
+    def on_transport_error(self, event):
+        print(f"[AMQP] ❌ Transport 错误: {event.transport.condition}")
         device_status['online'] = False
         socketio.emit('device_offline', {'status': 'offline'})
 
+    def on_connection_error(self, event):
+        print(f"[AMQP] ❌ 连接错误: {event.connection.remote_condition}")
 
+    def on_disconnected(self, event):
+        print("[AMQP] 连接断开")
+        device_status['online'] = False
+        socketio.emit('device_offline', {'status': 'offline'})
+        event.reactor.stop()
 
 def query_device_status_from_api():
     """启动时主动查询设备当前状态"""
@@ -160,85 +194,28 @@ def query_device_status_from_api():
     except Exception as e:
         print(f"[API] 查询设备状态失败: {e}")
 
-def calculate_amqp_password(access_key_id, access_key_secret):
-    """计算 AMQP 密码（签名）"""
-    timestamp = str(int(time.time() * 1000))
-    
-    # 签名内容
-    sign_content = f"authId={access_key_id}&timestamp={timestamp}"
-    
-    # 计算签名
-    signature = hmac.new(
-        access_key_secret.encode('utf-8'),
-        sign_content.encode('utf-8'),
-        hashlib.sha1
-    ).digest()
-    
-    # Base64 编码
-    sign_base64 = base64.b64encode(signature).decode('utf-8')
-    
-    return sign_base64, timestamp
-
 def init_amqp():
-    """初始化 AMQP 客户端"""
-    global amqp_client
-    
+    """启动 Proton AMQP 1.0 客户端后台线程"""
     try:
-        # AMQP 接入点
         if CONFIG.get('iot_instance_id'):
             host = f"{CONFIG['iot_instance_id']}.amqp.iothub.aliyuncs.com"
         else:
             host = f"{CONFIG['uid']}.iot-amqp.{CONFIG['region_id']}.aliyuncs.com"
+        port = 5671
         
-        port = 61614
-        
-        # 计算签名和时间戳
-        password, timestamp = calculate_amqp_password(CONFIG['access_key_id'], CONFIG['access_key_secret'])
-        
-        # Client ID 生成
-        client_id = str(uuid.uuid4()).replace('-', '')[:32]
-        
-        # 拼接 username
-        username = (
-            client_id +
-            "|authMode=aksign" +
-            ",signMethod=hmacsha1" +
-            ",timestamp=" + timestamp +
-            ",authId=" + CONFIG['access_key_id'] +
-            ",iotInstanceId=" + CONFIG.get('iot_instance_id', '') +
-            ",consumerGroupId=" + CONFIG['consumer_group'] +
-            "|"
-        )
-        
-        print(f"[AMQP] 配置信息:")
-        print(f"  - 接入点: {host}:{port}")
-        print(f"  - 消费组: {CONFIG['consumer_group']}")
-        
-        # 创建 AMQP 客户端
-        amqp_client = stomp.Connection([(host, port)], heartbeats=(0, 300))
-        amqp_client.set_ssl(for_hosts=[(host, port)], ssl_version=ssl.PROTOCOL_TLS)
-        amqp_client.set_listener('', MyListener(amqp_client))
-        
-        # 在后台线程启动连接，防止阻塞主线程
-        def connect_and_maintain():
+        def run_proton():
             while True:
                 try:
-                    if not amqp_client.is_connected():
-                        print("[AMQP] 正在连接...")
-                        amqp_client.connect(username, password, wait=True)
+                    Container(AmqpHandler(host, port)).run()
                 except Exception as e:
-                    print(f"[AMQP] 连接异常: {e}")
-                time.sleep(10) # 自动重连间隔
-        
-        amqp_thread = threading.Thread(target=connect_and_maintain, daemon=True)
+                    print(f"[AMQP] 线程异常退出，准备重启: {e}")
+                time.sleep(5)
+                
+        amqp_thread = threading.Thread(target=run_proton, daemon=True)
         amqp_thread.start()
-        
         return True
-        
     except Exception as e:
         print(f"[AMQP] 初始化失败: {e}")
-        import traceback
-        traceback.print_exc()
         return False
 
 # ============= 阿里云 API 相关函数 =============
@@ -405,15 +382,19 @@ def upload_audio():
         upload_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
         os.makedirs(upload_dir, exist_ok=True)
         
-        # 生成唯一文件名
-        filename = f"voice_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}.webm"
+        # 获取前端传来的 MIME 类型（iOS 使用 audio/mp4，其他浏览器用 audio/webm）
+        mime_type = request.form.get('mime_type', 'audio/webm')
+        ext = 'mp4' if 'mp4' in mime_type else 'webm'
+        
+        # 生成唯一文件名（扩展名与实际格式匹配）
+        filename = f"voice_{int(time.time()*1000)}_{uuid.uuid4().hex[:8]}.{ext}"
         filepath = os.path.join(upload_dir, filename)
         
         file.save(filepath)
-        print(f"[Voice] 🎤 收到语音文件: {filename}, 大小: {os.path.getsize(filepath)} bytes")
+        print(f"[Voice] 🎤 收到语音文件: {filename}, MIME: {mime_type}, 大小: {os.path.getsize(filepath)} bytes")
         
-        # 这里预留未来调用大模型 API 的逻辑
-        # ...
+        # 启动后台线程处理 AI 语音逻辑
+        threading.Thread(target=process_voice_command, args=(filepath, mime_type)).start()
         
         return jsonify({
             'success': True, 
@@ -423,6 +404,94 @@ def upload_audio():
     except Exception as e:
         print(f"[Voice] ❌ 保存音频失败: {e}")
         return jsonify({'success': False, 'message': str(e)}), 500
+
+# ============= AI 语音处理逻辑 (阿里云百炼) =============
+
+def process_voice_command(filepath, mime_type='audio/webm'):
+    """处理语音指令：ASR (Qwen3-ASR-Flash) -> 意图解析 (Qwen-Turbo) -> Control"""
+    try:
+        api_key = os.environ.get('DASHSCOPE_API_KEY')
+        if not api_key:
+            print("[AI] 未配置 DASHSCOPE_API_KEY，无法调用大模型")
+            socketio.emit('voice_status', {'status': 'error', 'message': '服务器未配置百炼 API Key', 'text': ''})
+            return
+
+        import base64
+        from openai import OpenAI
+
+        client = OpenAI(
+            api_key=api_key,
+            base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
+        )
+
+        # Step 1: ASR - 语音转文字 (qwen3-asr-flash 纯音频模型)
+        socketio.emit('voice_status', {'status': 'recognizing', 'message': '正在识别语音...', 'text': ''})
+        print(f"[AI] ASR 识别: {filepath} (MIME: {mime_type})")
+
+        with open(filepath, "rb") as f:
+            audio_b64 = base64.b64encode(f.read()).decode("utf-8")
+        data_uri = f"data:{mime_type};base64,{audio_b64}"
+
+        asr_resp = client.chat.completions.create(
+            model="qwen3-asr-flash",
+            messages=[{"role": "user", "content": [
+                {"type": "input_audio", "input_audio": {"data": data_uri}}
+            ]}],
+            extra_body={"asr_options": {"enable_itn": False}}
+        )
+        text = asr_resp.choices[0].message.content.strip() if asr_resp.choices else ""
+
+        if not text:
+            socketio.emit('voice_status', {'status': 'error', 'message': '未听清任何声音', 'text': ''})
+            return
+
+        print(f"[AI] ✔️ ASR识别: '{text}'")
+        socketio.emit('voice_status', {'status': 'understanding', 'message': '理解意图中...', 'text': text})
+
+        # Step 2: 意图解析 - 使用 qwen-turbo（比 qwen-plus 快约 40%）
+        intent_resp = client.chat.completions.create(
+            model="qwen-turbo",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "你是智能家居助手，根据用户说的话控制RGB灯。"
+                        "颜色代号：0=关灯,1=红,2=绿,3=蓝,4=黄,5=紫,6=青,7=白,8=橙,9=粉。"
+                        "规则：1.直接返回一个0-9的数字。2.说'开灯'返回7。3.无法理解返回UNKNOWN。"
+                        "只输出一个字符，不要有任何其他文字。"
+                    )
+                },
+                {"role": "user", "content": text}
+            ]
+        )
+        result_text = intent_resp.choices[0].message.content.strip() if intent_resp.choices else "UNKNOWN"
+        print(f"[AI] ✔️ 意图解析: '{result_text}'")
+
+        color_names_map = {0:"关灯",1:"红灯",2:"绿灯",3:"蓝灯",4:"黄灯",5:"紫灯",6:"青灯",7:"白灯",8:"橙灯",9:"粉灯"}
+        first_char = result_text[0] if result_text else ""
+
+        if first_char.isdigit() and 0 <= int(first_char) <= 9:
+            color_val = int(first_char)
+            name = color_names_map.get(color_val, f"颜色码 {color_val}")
+            socketio.emit('voice_status', {'status': 'executing', 'message': f'执行指令: {name}', 'text': text})
+            call_aliyun_api('SetDeviceProperty', {
+                'ProductKey': CONFIG['product_key'],
+                'DeviceName': CONFIG['device_name'],
+                'Items': json.dumps({'LightSwitch': color_val})
+            })
+            print(f"[AI] 🚀 已下发云端指令: LightSwitch = {color_val}")
+        else:
+            print(f"[AI] ❌ 未匹配: '{result_text}'")
+            socketio.emit('voice_status', {'status': 'error', 'message': '未匹配到可执行的设备功能', 'text': text})
+
+    except Exception as e:
+        print(f"[AI] 处理过程发生异常: {e}")
+        import traceback
+        traceback.print_exc()
+        socketio.emit('voice_status', {'status': 'error', 'message': f'内部错误: {str(e)}', 'text': ''})
+
+# ============= 阿里云 API 相关函数 =============
+
 
 # ============= WebSocket 事件 =============
 

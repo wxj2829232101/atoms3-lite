@@ -71,6 +71,10 @@ void powerCallback(JsonVariant p) {
   }
 
   FastLED.show();
+
+  // 关键步骤：硬件执行完成后，将最新属性状态上报给阿里云
+  AliyunIoTSDK::send("LightSwitch", lightSwitch);
+  Serial.printf("[状态上报] 已同步颜色值 %d 到阿里云\n", lightSwitch);
 }
 
 void setup() {
