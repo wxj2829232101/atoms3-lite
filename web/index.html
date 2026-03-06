@@ -565,7 +565,17 @@
             });
             ['colorM', 'colorPC'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.textContent = color != null ? (colorNames[color] || '未知') : '—';
+                if (el) {
+                    if (color != null && colorNames[color]) {
+                        // 构建一个带有与之相同 css 类 (cX) 的微型彩色圆点和文字
+                        el.innerHTML = `<span style="display:inline-flex; align-items:center; gap:6px;">
+                            <span class="c${color}" style="width:14px; height:14px; border-radius:50%; display:inline-block; box-shadow:0 1px 3px rgba(0,0,0,0.2);"></span>
+                            ${colorNames[color]}
+                        </span>`;
+                    } else {
+                        el.textContent = '—';
+                    }
+                }
             });
             setButtonsDisabled(!online);
         }
