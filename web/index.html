@@ -584,6 +584,19 @@
             setButtonsDisabled(!online);
         }
 
+        // ===== 语音合成 TTS (支持 iOS/Android/PC 原生浏览器) =====
+        function speak(text) {
+            if (!window.speechSynthesis) return;
+
+            // 为了防止有上次没读完的内容阻断当前的指令播报，先切除旧的音频流
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN'; // 指定中文语音包
+            utterance.rate = 1.1;     // 稍微加快语速显得更智能自然
+            window.speechSynthesis.speak(utterance);
+        }
+
         async function setColor(value, name) {
             if (!currentStatus.online) { addLog('设备已离线，无法操作', 'e'); return; }
             setButtonsDisabled(true);
@@ -591,7 +604,10 @@
             try {
                 const r = await fetch(`${API_BASE}/setColor?value=${value}`);
                 const d = await r.json();
-                if (d.success) { addLog(`命令已发送: ${name}`, 'i'); }
+                if (d.success) {
+                    addLog(`命令已发送: ${name}`, 'i');
+                    speak(`已下发指令，正在变为${name}`);
+                }
                 else throw new Error(d.message);
             } catch (e) {
                 addLog(`❌ 设置失败: ${e.message}`, 'e');
@@ -633,6 +649,11 @@
                 const t = d.status === 'success' ? 's' : d.status === 'error' ? 'e' : 'i';
                 const msg = d.text ? `🗣️ <b>"${d.text}"</b><br>➥ ${d.message}` : d.message;
                 addLog(msg, t);
+
+                // AI 指令执行成功后，触发网页端语音播报结果
+                if (d.status === 'success' && d.message) {
+                    speak(d.message);
+                }
             });
         }
 
