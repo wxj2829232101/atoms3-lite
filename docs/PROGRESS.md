@@ -16,6 +16,11 @@
   - 完成了长按按键触发录音、松开按键后打包 `audio/webm` Blob 并经 HTTP FormData 自动上传的逻辑。
 - **当前阶段 (后端接收)**:
   - 后端新增 `/api/voice/upload` 接口，接收并持久化保存用户语音到 `uploads/` 目录，验证前后端大文件二进制传输管道已打通。
+- **固件更新**:
+  - 完成固件烧录至 AtomS3 设备（2026-03-06），设备运行正常，绿灯常亮。
+  - 固件已确认：灯色变化后通过 `AliyunIoTSDK::send("LightSwitch", value)` 主动上报状态到阿里云 IoT 平台。
+  - 解决 PlatformIO 依赖问题：将 `arduino-aliyun-iot-sdk` 克隆到 `firmware/lib/` 目录，避免每次编译都需要从 GitHub 下载。
+  - 新增 `.gitignore` 文件，排除构建产物（`.pio/`）和本地依赖库（`lib/`）。
 - **后续规划**: 将接收到的音频接入大模型 (LLM/ASR) 识别指令并自动转换成设备的控制动作。
 
 ### v3.x - AMQP 服务端订阅架构重构 (已完成闭环)
