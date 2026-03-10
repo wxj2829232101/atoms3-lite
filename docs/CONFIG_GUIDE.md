@@ -13,6 +13,9 @@
 - [ ] DeviceName（设备名称）
 - [ ] DeviceSecret（设备密钥）
 
+### 3️⃣ 阿里云百炼大模型信息 (用于语音控制)
+- [ ] DashScope API Key (百炼 API Key)
+
 ---
 
 ## 🌐 步骤一：获取 WiFi 信息
@@ -145,6 +148,18 @@
 #define PRODUCT_KEY "a1AbCdEfGhI"
 #define DEVICE_NAME "atom_001"
 #define DEVICE_SECRET "1234567890abcdef1234567890abcdef"
+```
+
+### 3.2 填写服务器后台配置 (server.py)
+
+为了支持语音控制功能，您还需要在 `server/server.py` 文件中配置阿里云百炼 API Key：
+
+1. 打开 `server/server.py` 文件，找到第 47-58 行附近的 `CONFIG` 字典。
+2. 将其中的 `dashscope_api_key` 的值替换为您申请的百炼 API Key：
+
+```python
+# 百炼 API Key 配置 (优先读取此配置，其次读取环境变量)
+'dashscope_api_key': '您的大模型_API_KEY_在这里'
 ```
 
 > [!WARNING]

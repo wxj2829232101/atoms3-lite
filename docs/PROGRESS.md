@@ -22,6 +22,10 @@
   - 解决 PlatformIO 依赖问题：将 `arduino-aliyun-iot-sdk` 克隆到 `firmware/lib/` 目录，避免每次编译都需要从 GitHub 下载。
   - 新增 `.gitignore` 文件，排除构建产物（`.pio/`）和本地依赖库（`lib/`）。
 - **后续规划**: 将接收到的音频接入大模型 (LLM/ASR) 识别指令并自动转换成设备的控制动作。
+- **配置优化**: 
+  - 修复了服务器端在处理语音时的“未配置百炼 API Key”错误。
+  - 在 `server.py` 的 `CONFIG` 字典中新增了 `dashscope_api_key` 配置项，允许用户直接在代码层面填入百炼 API Key 发挥 AI 语音功能。
+  - 更新了相关文档至 `docs/CONFIG_GUIDE.md`。
 
 ### v3.x - AMQP 服务端订阅架构重构 (已完成闭环)
 **研发重点**：解决“同一设备在短时间内只能保持单一 MQTT 连接、网页直连 MQTT 会踢掉物理设备”的核心痛点，并实现真正的全通道状态实时同步。

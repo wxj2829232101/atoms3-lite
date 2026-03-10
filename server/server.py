@@ -54,7 +54,9 @@ CONFIG = {
     # AMQP 服务端订阅配置
     'uid': '1598852555443375',
     'iot_instance_id': 'iot-06z00fqquq2d0a7',
-    'consumer_group': 'DEFAULT_GROUP'
+    'consumer_group': 'DEFAULT_GROUP',
+    # 百炼 API Key 配置 (优先读取此配置，其次读取环境变量)
+    'dashscope_api_key': '你的百炼API_KEY_放在这里'
 }
 
 # 全局变量
@@ -428,8 +430,9 @@ def upload_audio():
 def process_voice_command(filepath, mime_type='audio/webm'):
     """处理语音指令：ASR (Qwen3-ASR-Flash) -> 意图解析 (Qwen-Turbo) -> Control"""
     try:
-        api_key = os.environ.get('DASHSCOPE_API_KEY')
-        if not api_key:
+        # 优先从 CONFIG 获取，其次从环境变量获取
+        api_key = CONFIG.get('dashscope_api_key') or os.environ.get('DASHSCOPE_API_KEY')
+        if not api_key or api_key == '你的百炼API_KEY_放在这里':
             print("[AI] 未配置 DASHSCOPE_API_KEY，无法调用大模型")
             socketio.emit('voice_status', {'status': 'error', 'message': '服务器未配置百炼 API Key', 'text': ''})
             return
