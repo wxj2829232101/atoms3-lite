@@ -56,7 +56,7 @@ CONFIG = {
     'iot_instance_id': 'iot-06z00fqquq2d0a7',
     'consumer_group': 'DEFAULT_GROUP',
     # 百炼 API Key 配置 (优先读取此配置，其次读取环境变量)
-    'dashscope_api_key': '你的百炼API_KEY_放在这里'
+    'dashscope_api_key': 'sk-0a845023008043e1b34f53ee8196062d'
 }
 
 # 全局变量
