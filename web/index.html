@@ -403,6 +403,14 @@
                 border-radius: 0;
                 padding: 6px 14px 12px;
                 overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #logEntries {
+                flex: 1;
+                overflow-y: auto;
+                min-height: 0;
             }
         }
 
@@ -448,15 +456,11 @@
         }
 
         .version-info {
-            position: fixed;
-            bottom: max(env(safe-area-inset-bottom, 8px), 8px);
-            left: 0;
-            width: 100%;
             text-align: center;
             color: #a0aec0;
             font-size: 11px;
-            pointer-events: none;
-            z-index: 100;
+            padding: 8px 0;
+            flex-shrink: 0;
         }
     </style>
 </head>
@@ -534,14 +538,10 @@
                         <span>等待操作...</span>
                     </div>
                 </div>
+                <div class="version-info">v4.2 | 2026-03-06 14:15</div>
             </div>
         </div>
 
-    </div>
-
-    <!-- 版本号标识 -->
-    <div class="version-info">
-        v4.2 | 2026-03-06 14:15
     </div>
 
     <!-- 用于主动解锁移动端音频权限的隐藏 audio 标签 -->
