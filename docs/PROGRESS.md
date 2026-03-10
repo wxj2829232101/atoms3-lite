@@ -75,3 +75,4 @@
    - 之前只尝试解锁了 `window.speechSynthesis`。现在在页面加入了一个隐藏的 `<audio id="unlockAudio" playsinline>` 标签。
    - 在用户首次有效触摸（`touchstart` / `click`）时，除了触发 `SpeechSynthesis` 的空白音，还会**立刻加载并播放一段 0.1秒的极短静音 Base64 MP3 格式数据**。
    - 这种注入真实媒体流(Media Stream)的做法，是欺骗并彻底激活 iOS 全局音频上下文（Audio Context）最稳定、工业界最通用的 Hack 方案。
+3. **UI 布局优化**: 将版本标识从操作日志容器中移出，改用基于当前视口底部的绝对位置悬浮 (`position: fixed`)，彻底解耦其与日志面板的布局关系，避免占用日志面板的显示高度。
