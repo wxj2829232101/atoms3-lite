@@ -186,31 +186,67 @@ class AmqpHandler(MessagingHandler):
         socketio.emit('device_offline', {'status': 'offline'})
         event.reactor.stop()
 
-def query_device_status_from_api():
-    """启动时主动查询设备当前状态"""
+def query_device_properties():
+    """从阿里云实时查询设备的所有属性状态 (LightSwitch, WiFiSSID等)"""
     try:
-        print("[API] 启动时查询设备当前状态...")
+        print("[API] 正在拉取设备物模型属性...")
+        result = call_aliyun_api('QueryDevicePropertyStatus', {
+            'ProductKey': CONFIG['product_key'],
+            'DeviceName': CONFIG['device_name']
+        })
+        if result.get('Success') and 'Data' in result:
+            list_data = result['Data'].get('List', {}).get('PropertyStatusInfo', [])
+            updated = False
+            for item in list_data:
+                identifier = item.get('Identifier')
+                value = item.get('Value')
+                if identifier == 'LightSwitch' and value is not None:
+                    device_status['current_color'] = int(value)
+                    updated = True
+                elif identifier == 'WiFiSSID' and value is not None:
+                    device_status['wifi_ssid'] = value
+                    updated = True
+            
+            if updated:
+                print(f"[API] 属性同步成功: color={device_status['current_color']}, wifi={device_status['wifi_ssid']}")
+            return True
+        else:
+            print(f"[API] 查询属性失败: {result}")
+    except Exception as e:
+        print(f"[API] 查询属性时发生异常: {e}")
+    return False
+
+def query_device_status_from_api():
+    """启动时从控制台查询设备当前状态及属性"""
+    try:
+        print("[API] 启动时查询设备详细信息...")
+        # 1. 查询在线状态
         result = call_aliyun_api('QueryDeviceDetail', {
             'ProductKey': CONFIG['product_key'],
             'DeviceName': CONFIG['device_name']
         })
+        
+        is_online = False
         if result.get('Success') and 'Data' in result:
             data = result['Data']
             status = data.get('Status', 'OFFLINE')
             is_online = (status == 'ONLINE')
             device_status['online'] = is_online
             device_status['last_update'] = datetime.now().isoformat()
-            print(f"[API] 设备状态: {status} -> online={is_online}")
-            # 通知所有已连接的 WebSocket 客户端
-            socketio.emit('device_status', {
-                'online': is_online,
-                'color': device_status['current_color'],
-                'timestamp': device_status['last_update']
-            })
-        else:
-            print(f"[API] 查询失败: {result}")
+            print(f"[API] 设备在线状态: {status}")
+        
+        # 2. 查询具体属性内容（颜色、WiFi名等）
+        query_device_properties()
+        
+        # 3. 通知所有已连接的 WebSocket 客户端
+        socketio.emit('device_status', {
+            'online': is_online,
+            'color': device_status['current_color'],
+            'wifi_ssid': device_status.get('wifi_ssid', ''),
+            'timestamp': device_status['last_update']
+        })
     except Exception as e:
-        print(f"[API] 查询设备状态失败: {e}")
+        print(f"[API] 启动查询失败: {e}")
 
 def init_amqp():
     """启动 Proton AMQP 1.0 客户端后台线程"""
@@ -351,6 +387,9 @@ def get_status():
 @app.route('/force_status')
 def force_status():
     """强制调用阿里云 API 查询最新状态，并更新缓存同步给前端"""
+    # 先尝试拉取最新属性
+    query_device_properties()
+    
     result = call_aliyun_api('QueryDeviceDetail', {
         'ProductKey': CONFIG['product_key'],
         'DeviceName': CONFIG['device_name']
