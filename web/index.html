@@ -293,6 +293,7 @@
                 background: transparent;
                 display: flex;
                 flex-direction: column;
+                overflow: hidden;
             }
 
             /* 顶部 Header */
@@ -383,13 +384,13 @@
             /* 底部日志面板：占据下方所有剩余自由空间 */
             .m-log {
                 flex: 1;
-                min-height: 200px;
+                min-height: 0;
                 background: white;
                 border-radius: 20px 20px 0 0;
                 box-shadow: 0 -4px 20px rgba(0, 0, 0, .07);
-                padding-bottom: env(safe-area-inset-bottom, 0px);
                 display: flex;
                 flex-direction: column;
+                overflow: hidden;
             }
 
             .m-log-handle {
@@ -401,14 +402,15 @@
                 min-height: 0;
                 background: transparent;
                 border-radius: 0;
-                padding: 6px 14px 6px;
+                padding: 6px 14px;
                 overflow-y: auto;
             }
 
             .version-info {
                 flex-shrink: 0;
-                padding: 8px 0;
+                padding: 6px 0;
                 border-top: 1px solid #edf2f7;
+                background: white;
             }
         }
 
