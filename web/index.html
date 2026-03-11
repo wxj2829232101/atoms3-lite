@@ -380,7 +380,7 @@
                 justify-content: center;
             }
 
-            /* 底部日志面板：占据下方所有剩余自由空间，带来分屏感 */
+            /* 底部日志面板：占据下方所有剩余自由空间 */
             .m-log {
                 flex: 1;
                 min-height: 200px;
@@ -401,16 +401,14 @@
                 min-height: 0;
                 background: transparent;
                 border-radius: 0;
-                padding: 6px 14px 12px;
+                padding: 6px 14px 6px;
                 overflow-y: auto;
-                display: flex;
-                flex-direction: column;
             }
 
-            #logEntries {
-                flex: 1;
-                overflow-y: auto;
-                min-height: 0;
+            .version-info {
+                flex-shrink: 0;
+                padding: 8px 0;
+                border-top: 1px solid #edf2f7;
             }
         }
 
@@ -459,7 +457,6 @@
             text-align: center;
             color: #a0aec0;
             font-size: 11px;
-            padding: 8px 0;
             flex-shrink: 0;
         }
     </style>
@@ -529,7 +526,6 @@
 
         <!-- 底部日志 -->
         <div class="m-log">
-            <div class="m-log-handle"></div>
             <div class="log-box">
                 <div class="log-title">📋 操作日志</div>
                 <div id="logEntries">
@@ -538,8 +534,8 @@
                         <span>等待操作...</span>
                     </div>
                 </div>
-                <div class="version-info">v4.2 | 2026-03-06 14:15</div>
             </div>
+            <div class="version-info">v4.2 | 2026-03-06 14:15</div>
         </div>
 
     </div>
